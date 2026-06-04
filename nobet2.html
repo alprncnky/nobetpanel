@@ -1,313 +1,869 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SıraNöbet — Gün Bazlı Plan</title>
-    <style>
-        :root {
-            --bg-color: #f8fafc;
-            --card-bg: #ffffff;
-            --text-main: #1e293b;
-            --text-muted: #64748b;
-            --primary: #4f46e5;
-            --primary-hover: #4338ca;
-            --border: #e2e8f0;
-            --success: #16a34a;
-            --today-accent: #4f46e5;
-            --tomorrow-accent: #0d9488;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SıraNöbet — Gün Bazlı Plan</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #fff;
+      --text: #1a2332;
+      --muted: #5c6b7a;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --today: #059669;
+      --today-soft: #d1fae5;
+      --tomorrow: #d97706;
+      --tomorrow-soft: #fef3c7;
+      --border: #e2e8f0;
+      --shadow: 0 4px 24px rgba(15, 23, 42, 0.06);
+      --radius: 12px;
+    }
 
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-        body { background-color: var(--bg-color); color: var(--text-main); padding: 1.5rem; }
-        .container { max-width: 1100px; margin: 0 auto; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            flex-wrap: wrap;
-            gap: 1rem;
-            margin-bottom: 1.5rem;
-            padding-bottom: 1rem;
-            border-bottom: 2px solid var(--border);
-        }
-        h1 { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
-        .subtitle { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.25rem; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
 
-        .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-        button, a.btn-link {
-            padding: 0.6rem 1rem;
-            border-radius: 0.375rem;
-            border: 1px solid var(--border);
-            background: var(--card-bg);
-            cursor: pointer;
-            font-weight: 500;
-            font-size: 0.875rem;
-            transition: all 0.2s;
-            text-decoration: none;
-            color: inherit;
-            display: inline-block;
-        }
-        button:hover, a.btn-link:hover { background: #f1f5f9; }
-        button.btn-primary { background: var(--primary); color: white; border: none; }
-        button.btn-primary:hover { background: var(--primary-hover); }
-        button.btn-success { background: var(--success); color: white; border: none; }
-        button.btn-success:hover { background: #15803d; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
 
-        .day-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1.5rem;
-        }
-        @media (max-width: 768px) {
-            .day-grid { grid-template-columns: 1fr; }
-        }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
 
-        .day-card {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 0.5rem;
-            overflow: hidden;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-        }
-        .day-card.today { border-top: 4px solid var(--today-accent); }
-        .day-card.tomorrow { border-top: 4px solid var(--tomorrow-accent); }
+    h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.85rem; color: var(--muted); margin-top: 0.15rem; }
 
-        .day-header {
-            padding: 1.25rem 1.5rem;
-            border-bottom: 1px solid var(--border);
-        }
-        .day-label {
-            font-size: 0.7rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            margin-bottom: 0.35rem;
-        }
-        .day-card.today .day-label { color: var(--today-accent); }
-        .day-card.tomorrow .day-label { color: var(--tomorrow-accent); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
 
-        .day-date {
-            font-size: 1.35rem;
-            font-weight: 700;
-            line-height: 1.3;
-        }
-        .day-weekday {
-            font-size: 0.95rem;
-            color: var(--text-muted);
-            margin-top: 0.2rem;
-        }
+    button, .btn {
+      font: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.5rem 0.85rem;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      transition: background 0.15s, border-color 0.15s;
+    }
 
-        table { width: 100%; border-collapse: collapse; text-align: left; }
-        th, td { padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--border); }
-        th {
-            color: var(--text-muted);
-            font-weight: 600;
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            background: #f8fafc;
-        }
-        tr:last-child td { border-bottom: none; }
-        .badge {
-            background: #e0e7ff;
-            color: var(--primary);
-            padding: 0.2rem 0.5rem;
-            border-radius: 0.25rem;
-            font-size: 0.75rem;
-            font-weight: 600;
-        }
-        .empty-msg {
-            padding: 2rem 1.5rem;
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
+    button:hover { background: #f8fafc; border-color: #cbd5e1; }
 
-        .toolbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-            margin-bottom: 1.5rem;
-        }
-        .offset-info {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            background: #f1f5f9;
-            padding: 0.5rem 0.75rem;
-            border-radius: 0.375rem;
-        }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { background: #1d4ed8; }
 
-        @media print {
-            body { padding: 0; background: white; }
-            .no-print { display: none !important; }
-            .day-grid { grid-template-columns: 1fr 1fr; gap: 1rem; }
-            .day-card { break-inside: avoid; page-break-inside: avoid; }
-        }
-    </style>
+    .btn-ghost { background: transparent; }
+
+    /* Gün bazlı ana görünüm */
+    .day-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+
+    @media (max-width: 720px) {
+      .day-grid { grid-template-columns: 1fr; }
+    }
+
+    .day-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      border: 2px solid var(--border);
+    }
+
+    .day-card.today { border-color: var(--today); }
+    .day-card.tomorrow { border-color: var(--tomorrow); }
+
+    .day-head {
+      padding: 1rem 1.15rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .day-card.today .day-head { background: var(--today-soft); }
+    .day-card.tomorrow .day-head { background: var(--tomorrow-soft); }
+
+    .day-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 0.25rem;
+    }
+
+    .day-card.today .day-label { color: var(--today); }
+    .day-card.tomorrow .day-label { color: var(--tomorrow); }
+
+    .day-date {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .day-weekday {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+
+    .day-plan {
+      list-style: none;
+      padding: 0.5rem 0;
+    }
+
+    .day-plan li {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      padding: 0.65rem 1.15rem;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+    }
+
+    .day-plan li:last-child { border-bottom: none; }
+
+    .loc-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .person-name {
+      text-align: right;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .person-name.empty { color: var(--muted); font-style: italic; font-weight: 400; }
+
+    .person-cell { text-align: right; }
+    .stat-badge {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 400;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+    .stat-badge strong { color: var(--text); font-weight: 600; }
+
+    .empty-day {
+      padding: 2rem 1.15rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    section.panel {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.15rem;
+      margin-bottom: 1.25rem;
+    }
+
+    section.panel h2 {
+      font-size: 1rem;
+      margin-bottom: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+
+    .list-block h3 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    ul.simple-list { list-style: none; }
+
+    ul.simple-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    ul.simple-list li:last-child { border-bottom: none; }
+
+    .order-btns { display: flex; gap: 0.2rem; }
+    .order-btns button {
+      padding: 0.2rem 0.45rem;
+      font-size: 0.75rem;
+      line-height: 1;
+    }
+
+    dialog {
+      border: none;
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      max-width: 400px;
+      width: calc(100% - 2rem);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+    }
+
+    dialog::backdrop { background: rgba(15, 23, 42, 0.4); }
+
+    dialog h2 { font-size: 1.1rem; margin-bottom: 1rem; }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+
+    input, select {
+      width: 100%;
+      font: inherit;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 0.85rem;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: -0.5rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .group-members { margin-left: 0.75rem; font-size: 0.85rem; color: var(--muted); }
+
+    .history-list { list-style: none; max-height: 320px; overflow-y: auto; }
+    .history-day {
+      padding: 0.65rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .history-day:last-child { border-bottom: none; }
+    .history-date { font-weight: 600; font-size: 0.9rem; margin-bottom: 0.35rem; }
+    .history-rows { list-style: none; font-size: 0.85rem; color: var(--muted); }
+    .history-rows li { padding: 0.15rem 0; }
+    .history-rows strong { color: var(--text); }
+
+    .stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .stats-table th, .stats-table td {
+      border: 1px solid var(--border);
+      padding: 0.4rem 0.55rem;
+      text-align: center;
+    }
+    .stats-table th {
+      background: #f8fafc;
+      font-weight: 600;
+      font-size: 0.75rem;
+    }
+    .stats-table th.row-head, .stats-table td.row-head {
+      text-align: left;
+      font-weight: 600;
+      background: #fafbfc;
+    }
+    .stats-table td.zero { color: #cbd5e1; }
+    .stats-table td.has-count { font-weight: 600; color: var(--accent); }
+
+    .stats-wrap { overflow-x: auto; }
+
+    @media print {
+      body { background: #fff; }
+      .no-print { display: none !important; }
+      .wrap { max-width: 100%; padding: 0; }
+      .day-grid { gap: 1.5rem; }
+      .day-card { box-shadow: none; break-inside: avoid; }
+      section.panel:not(.print-days):not(.print-history) { display: none; }
+    }
+  </style>
 </head>
 <body>
-
-<div class="container">
-    <header>
-        <div>
-            <h1>SıraNöbet</h1>
-            <p class="subtitle">Gün bazlı nöbet planı — bugün ve yarın</p>
-        </div>
-        <div class="btn-group no-print">
-            <a class="btn-link" href="nobet.html">⚙️ Ayarlar &amp; Liste</a>
-        </div>
+  <div class="wrap">
+    <header class="no-print">
+      <div>
+        <h1>SıraNöbet</h1>
+        <p class="subtitle">Gün bazlı nöbet planı — bugün ve yarın</p>
+      </div>
+      <div class="toolbar">
+        <button type="button" data-open="dlgLocation">+ Konum</button>
+        <button type="button" data-open="dlgPerson">+ Kişi</button>
+        <button type="button" data-open="dlgGroup">+ Grup</button>
+        <button type="button" class="btn-primary" id="btnAdvance">Sonraki güne ilerle</button>
+        <button type="button" id="btnCsv">Excel (CSV)</button>
+        <button type="button" id="btnPrint">Yazdır</button>
+      </div>
     </header>
 
-    <div class="toolbar no-print">
-        <div class="btn-group">
-            <button class="btn-primary" onclick="sonrakiGuneGec()">➡️ Sonraki Güne İlerle</button>
-            <span class="offset-info" id="offset-info"></span>
+    <div class="day-grid print-days" id="dayGrid"></div>
+
+    <section class="panel print-history">
+      <h2>Kişi – konum geçmişi <span class="hint" style="font-weight:400;text-transform:none;letter-spacing:0">kayıtlı günlerde kaç kez atanmış</span></h2>
+      <div class="stats-wrap" id="statsMatrix"></div>
+    </section>
+
+    <section class="panel print-history">
+      <h2>Gün gün kayıt <span class="hint" style="font-weight:400;text-transform:none;letter-spacing:0">“Sonraki güne ilerle” ile arşivlenen günler</span></h2>
+      <ul class="history-list" id="historyList"></ul>
+    </section>
+
+    <section class="panel no-print">
+      <h2>Nöbet sırası <span class="hint" style="font-weight:400;text-transform:none;letter-spacing:0">↑↓ ile manuel kaydır</span></h2>
+      <ul class="simple-list" id="rotationList"></ul>
+    </section>
+
+    <section class="panel no-print">
+      <h2>Tanımlar</h2>
+      <div class="lists">
+        <div class="list-block">
+          <h3>Konumlar</h3>
+          <ul class="simple-list" id="listLocations"></ul>
         </div>
-        <div class="btn-group">
-            <button class="btn-success" onclick="excelIndir()">📥 Excel İndir</button>
-            <button onclick="window.print()">🖨️ Yazdır</button>
+        <div class="list-block">
+          <h3>Kişiler</h3>
+          <ul class="simple-list" id="listPeople"></ul>
         </div>
+        <div class="list-block">
+          <h3>Gruplar</h3>
+          <ul class="simple-list" id="listGroups"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="dlgLocation">
+    <h2>Konum ekle</h2>
+    <label for="inpLocation">Yer adı</label>
+    <input id="inpLocation" type="text" placeholder="Örn: Ana giriş" autocomplete="off" />
+    <div class="dialog-actions">
+      <button type="button" class="btn-ghost" data-close>İptal</button>
+      <button type="button" class="btn-primary" id="saveLocation">Kaydet</button>
     </div>
+  </dialog>
 
-    <div class="day-grid" id="day-grid"></div>
-</div>
+  <dialog id="dlgPerson">
+    <h2>Kişi ekle</h2>
+    <label for="inpPerson">Ad soyad</label>
+    <input id="inpPerson" type="text" placeholder="Ad Soyad" autocomplete="off" />
+    <label for="selPersonGroup">Grup (isteğe bağlı)</label>
+    <select id="selPersonGroup"><option value="">— Grup yok —</option></select>
+    <div class="dialog-actions">
+      <button type="button" class="btn-ghost" data-close>İptal</button>
+      <button type="button" class="btn-primary" id="savePerson">Kaydet</button>
+    </div>
+  </dialog>
 
-<script>
-    const STORAGE_KEY = 'SiraNobetData';
+  <dialog id="dlgGroup">
+    <h2>Grup ekle</h2>
+    <label for="inpGroup">Grup adı</label>
+    <input id="inpGroup" type="text" placeholder="Örn: Sabah vardiyası" autocomplete="off" />
+    <p class="hint">Kişileri bu gruba atamak için kişi eklerken grubu seçin.</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn-ghost" data-close>İptal</button>
+      <button type="button" class="btn-primary" id="saveGroup">Kaydet</button>
+    </div>
+  </dialog>
 
-    let veri = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
-        konumlar: [],
-        gruplar: [],
-        kisiler: [],
-        offset: 0
-    };
+  <script>
+    const STORAGE_KEY = "siranobet_v2";
 
-    const tarihFormat = new Intl.DateTimeFormat('tr-TR', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
+    const uid = () => crypto.randomUUID?.() || String(Date.now()) + Math.random().toString(16).slice(2);
+
+    function todayKey() {
+      const d = new Date();
+      return fmtKey(d);
+    }
+
+    function tomorrowKey() {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return fmtKey(d);
+    }
+
+    function fmtKey(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseKey(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDateLong(key) {
+      const d = parseKey(key);
+      return new Intl.DateTimeFormat("tr-TR", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(d);
+    }
+
+    function formatWeekday(key) {
+      const d = parseKey(key);
+      return new Intl.DateTimeFormat("tr-TR", { weekday: "long" }).format(d);
+    }
+
+    function defaultState() {
+      return {
+        locations: [],
+        people: [],
+        groups: [],
+        rotationOrder: [],
+        schedule: {},
+        dayIndex: 0,
+        history: [],
+      };
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        return { ...defaultState(), ...JSON.parse(raw) };
+      } catch {
+        return defaultState();
+      }
+    }
+
+    let state = load();
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function personById(id) {
+      return state.people.find((p) => p.id === id);
+    }
+
+    function locationById(id) {
+      return state.locations.find((l) => l.id === id);
+    }
+
+    function groupById(id) {
+      return state.groups.find((g) => g.id === id);
+    }
+
+    function syncRotationOrder() {
+      const ids = new Set(state.rotationOrder);
+      state.people.forEach((p) => {
+        if (!ids.has(p.id)) {
+          state.rotationOrder.push(p.id);
+          ids.add(p.id);
+        }
+      });
+      state.rotationOrder = state.rotationOrder.filter((id) =>
+        state.people.some((p) => p.id === id)
+      );
+    }
+
+    /** Gün indeksine göre konumlara kişi ata (sırayla rotasyon) */
+    function buildPlanForDayIndex(dayIndex) {
+      const locs = state.locations;
+      const order = state.rotationOrder;
+      if (!locs.length || !order.length) return {};
+
+      const plan = {};
+      locs.forEach((loc, j) => {
+        const idx = (dayIndex + j) % order.length;
+        plan[loc.id] = order[idx];
+      });
+      return plan;
+    }
+
+    function daysFromAnchor(key) {
+      const anchor = state.scheduleAnchor || todayKey();
+      const a = parseKey(anchor);
+      const b = parseKey(key);
+      return Math.round((b - a) / 86400000);
+    }
+
+    function getPlanForDateKey(key) {
+      if (state.schedule[key]) return { ...state.schedule[key] };
+      return buildPlanForDayIndex(state.dayIndex + daysFromAnchor(key));
+    }
+
+    function historyForDate(key) {
+      return (state.history || []).find((h) => h.date === key);
+    }
+
+    /** Kayıtlı geçmiş günlerde kişi–konum eşleşme sayısı */
+    function assignmentCount(personId, locationId) {
+      let n = 0;
+      for (const day of state.history || []) {
+        if (day.plan && day.plan[locationId] === personId) n++;
+      }
+      return n;
+    }
+
+    function commitDay(dateKey) {
+      if (!state.history) state.history = [];
+      if (historyForDate(dateKey)) return;
+      const plan = getPlanForDateKey(dateKey);
+      const hasAny = Object.values(plan).some(Boolean);
+      if (!hasAny) return;
+      state.history.push({ date: dateKey, plan: { ...plan } });
+      state.history.sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function renderStatBadge(personId, locationId) {
+      const n = assignmentCount(personId, locationId);
+      if (n === 0) return "";
+      return `<span class="stat-badge">Bu konumda daha önce <strong>${n}</strong> kez görev yaptı</span>`;
+    }
+
+    function renderDayCard(label, key, cssClass) {
+      const plan = getPlanForDateKey(key);
+      const locs = state.locations;
+
+      let rows = "";
+      if (!locs.length) {
+        rows = '<div class="empty-day">Henüz konum eklenmedi.</div>';
+      } else {
+        rows = '<ul class="day-plan">';
+        locs.forEach((loc) => {
+          const pid = plan[loc.id];
+          const person = pid ? personById(pid) : null;
+          const name = person ? person.name : "— Atanmadı —";
+          const emptyClass = person ? "" : " empty";
+          const badge = person ? renderStatBadge(person.id, loc.id) : "";
+          rows += `<li><span class="loc-name">${escapeHtml(loc.name)}</span><span class="person-cell"><span class="person-name${emptyClass}">${escapeHtml(name)}</span>${badge}</span></li>`;
+        });
+        rows += "</ul>";
+      }
+
+      return `
+        <article class="day-card ${cssClass}">
+          <div class="day-head">
+            <div class="day-label">${label}</div>
+            <div class="day-date">${escapeHtml(formatDateLong(key))}</div>
+            <div class="day-weekday">${escapeHtml(formatWeekday(key))}</div>
+          </div>
+          ${rows}
+        </article>
+      `;
+    }
+
+    function escapeHtml(s) {
+      const div = document.createElement("div");
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    function render() {
+      syncRotationOrder();
+
+      if (!state.scheduleAnchor) {
+        state.scheduleAnchor = todayKey();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      const tKey = todayKey();
+      const yKey = tomorrowKey();
+
+      document.getElementById("dayGrid").innerHTML =
+        renderDayCard("Bugün", tKey, "today") +
+        renderDayCard("Yarın", yKey, "tomorrow");
+
+      const rotEl = document.getElementById("rotationList");
+      rotEl.innerHTML = state.rotationOrder
+        .map((id, i) => {
+          const p = personById(id);
+          if (!p) return "";
+          const g = p.groupId ? groupById(p.groupId) : null;
+          const sub = g ? ` <span class="group-members">(${escapeHtml(g.name)})</span>` : "";
+          return `<li>
+            <span>${escapeHtml(p.name)}${sub}</span>
+            <span class="order-btns">
+              <button type="button" data-rot="up" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button>
+              <button type="button" data-rot="down" data-i="${i}" ${i === state.rotationOrder.length - 1 ? "disabled" : ""}>↓</button>
+            </span>
+          </li>`;
+        })
+        .join("") || '<li style="color:var(--muted)">Kişi ekleyin</li>';
+
+      document.getElementById("listLocations").innerHTML =
+        state.locations
+          .map(
+            (l) =>
+              `<li><span>${escapeHtml(l.name)}</span><button type="button" data-del-loc="${l.id}">×</button></li>`
+          )
+          .join("") || '<li style="color:var(--muted)">—</li>';
+
+      document.getElementById("listPeople").innerHTML =
+        state.people
+          .map((p) => {
+            const g = p.groupId ? groupById(p.groupId) : null;
+            const gname = g ? ` (${g.name})` : "";
+            return `<li><span>${escapeHtml(p.name)}${escapeHtml(gname)}</span><button type="button" data-del-person="${p.id}">×</button></li>`;
+          })
+          .join("") || '<li style="color:var(--muted)">—</li>';
+
+      document.getElementById("listGroups").innerHTML =
+        state.groups
+          .map((g) => {
+            const members = state.people
+              .filter((p) => p.groupId === g.id)
+              .map((p) => p.name)
+              .join(", ");
+            return `<li><span>${escapeHtml(g.name)}${members ? `<div class="group-members">${escapeHtml(members)}</div>` : ""}</span><button type="button" data-del-group="${g.id}">×</button></li>`;
+          })
+          .join("") || '<li style="color:var(--muted)">—</li>';
+
+      renderStatsMatrix();
+      renderHistoryList();
+      fillGroupSelect();
+    }
+
+    function renderStatsMatrix() {
+      const el = document.getElementById("statsMatrix");
+      const locs = state.locations;
+      const people = state.people;
+      if (!locs.length || !people.length) {
+        el.innerHTML = '<p class="hint">Konum ve kişi ekledikçe tablo dolacak.</p>';
+        return;
+      }
+      let html = '<table class="stats-table"><thead><tr><th class="row-head">Kişi \\ Konum</th>';
+      locs.forEach((l) => {
+        html += `<th>${escapeHtml(l.name)}</th>`;
+      });
+      html += "</tr></thead><tbody>";
+      people.forEach((p) => {
+        html += `<tr><td class="row-head">${escapeHtml(p.name)}</td>`;
+        locs.forEach((l) => {
+          const n = assignmentCount(p.id, l.id);
+          const cls = n ? "has-count" : "zero";
+          html += `<td class="${cls}">${n || "—"}</td>`;
+        });
+        html += "</tr>";
+      });
+      html += "</tbody></table>";
+      el.innerHTML = html;
+    }
+
+    function renderHistoryList() {
+      const el = document.getElementById("historyList");
+      const days = [...(state.history || [])];
+      if (!days.length) {
+        el.innerHTML = '<li class="hint" style="padding:0.5rem 0">Henüz kayıtlı gün yok. Günü kapattığınızda <strong>Sonraki güne ilerle</strong> ile bugün arşive yazılır.</li>';
+        return;
+      }
+      const totals = {};
+      const snapByDate = {};
+      days
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .forEach((day) => {
+          snapByDate[day.date] = {};
+          state.locations.forEach((loc) => {
+            const pid = day.plan[loc.id];
+            if (!pid) return;
+            const key = `${pid}|${loc.id}`;
+            totals[key] = (totals[key] || 0) + 1;
+            snapByDate[day.date][key] = totals[key];
+          });
+        });
+
+      el.innerHTML = days
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((day) => {
+          const rows = state.locations
+            .map((loc) => {
+              const pid = day.plan[loc.id];
+              if (!pid) return "";
+              const person = personById(pid);
+              const pname = person ? person.name : "(silinmiş kişi)";
+              const key = `${pid}|${loc.id}`;
+              const cum = snapByDate[day.date][key] || 0;
+              return `<li><strong>${escapeHtml(pname)}</strong> → ${escapeHtml(loc.name)} <span class="group-members">(o güne kadar ${cum}. görev)</span></li>`;
+            })
+            .filter(Boolean)
+            .join("");
+          return `<li class="history-day">
+            <div class="history-date">${escapeHtml(formatDateLong(day.date))} · ${escapeHtml(formatWeekday(day.date))}</div>
+            <ul class="history-rows">${rows || "<li>—</li>"}</ul>
+          </li>`;
+        })
+        .join("");
+    }
+
+    function fillGroupSelect() {
+      const sel = document.getElementById("selPersonGroup");
+      sel.innerHTML = '<option value="">— Grup yok —</option>';
+      state.groups.forEach((g) => {
+        const o = document.createElement("option");
+        o.value = g.id;
+        o.textContent = g.name;
+        sel.appendChild(o);
+      });
+    }
+
+    function openDialog(id) {
+      document.getElementById(id).showModal();
+      const inp = document.querySelector(`#${id} input`);
+      if (inp) {
+        inp.value = "";
+        inp.focus();
+      }
+    }
+
+    document.querySelectorAll("[data-open]").forEach((btn) => {
+      btn.addEventListener("click", () => openDialog(btn.dataset.open));
     });
-    const gunFormat = new Intl.DateTimeFormat('tr-TR', { weekday: 'long' });
 
-    function gunEkle(baz, gunSayisi) {
-        const d = new Date(baz);
-        d.setHours(12, 0, 0, 0);
-        d.setDate(d.getDate() + gunSayisi);
-        return d;
-    }
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => btn.closest("dialog").close());
+    });
 
-    function gorevAta(gunOffset) {
-        return veri.konumlar.map((konum, i) => {
-            let gorevli = { ad: '—', grup: '' };
-            if (veri.kisiler.length > 0) {
-                const kisiIndex = (i + veri.offset + gunOffset) % veri.kisiler.length;
-                gorevli = veri.kisiler[kisiIndex];
-            }
-            return { konum, ad: gorevli.ad, grup: gorevli.grup || '' };
+    document.getElementById("saveLocation").addEventListener("click", () => {
+      const name = document.getElementById("inpLocation").value.trim();
+      if (!name) return;
+      state.locations.push({ id: uid(), name });
+      save();
+      document.getElementById("dlgLocation").close();
+    });
+
+    document.getElementById("savePerson").addEventListener("click", () => {
+      const name = document.getElementById("inpPerson").value.trim();
+      if (!name) return;
+      const groupId = document.getElementById("selPersonGroup").value || null;
+      const id = uid();
+      state.people.push({ id, name, groupId });
+      state.rotationOrder.push(id);
+      save();
+      document.getElementById("dlgPerson").close();
+    });
+
+    document.getElementById("saveGroup").addEventListener("click", () => {
+      const name = document.getElementById("inpGroup").value.trim();
+      if (!name) return;
+      state.groups.push({ id: uid(), name });
+      save();
+      document.getElementById("dlgGroup").close();
+    });
+
+    document.getElementById("btnAdvance").addEventListener("click", () => {
+      if (!state.locations.length || !state.rotationOrder.length) {
+        alert("Önce konum ve en az bir kişi ekleyin.");
+        return;
+      }
+      commitDay(todayKey());
+      state.dayIndex += 1;
+      save();
+    });
+
+    document.getElementById("rotationList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-rot]");
+      if (!btn) return;
+      const i = Number(btn.dataset.i);
+      const swap = btn.dataset.rot === "up" ? i - 1 : i + 1;
+      if (swap < 0 || swap >= state.rotationOrder.length) return;
+      const arr = state.rotationOrder;
+      [arr[i], arr[swap]] = [arr[swap], arr[i]];
+      state.schedule = {};
+      save();
+    });
+
+    document.getElementById("listLocations").addEventListener("click", (e) => {
+      const id = e.target.dataset.delLoc;
+      if (!id) return;
+      state.locations = state.locations.filter((l) => l.id !== id);
+      Object.keys(state.schedule).forEach((k) => delete state.schedule[k][id]);
+      (state.history || []).forEach((h) => delete h.plan[id]);
+      save();
+    });
+
+    document.getElementById("listPeople").addEventListener("click", (e) => {
+      const id = e.target.dataset.delPerson;
+      if (!id) return;
+      state.people = state.people.filter((p) => p.id !== id);
+      state.rotationOrder = state.rotationOrder.filter((x) => x !== id);
+      save();
+    });
+
+    document.getElementById("listGroups").addEventListener("click", (e) => {
+      const id = e.target.dataset.delGroup;
+      if (!id) return;
+      state.groups = state.groups.filter((g) => g.id !== id);
+      state.people.forEach((p) => {
+        if (p.groupId === id) p.groupId = null;
+      });
+      save();
+    });
+
+    document.getElementById("btnPrint").addEventListener("click", () => window.print());
+
+    document.getElementById("btnCsv").addEventListener("click", () => {
+      const rows = [["Tarih", "Gün", "Konum", "Kişi", "Grup", "Kayitli gecmis (kez)", "Durum"]];
+      const keys = new Set([todayKey(), tomorrowKey()]);
+      (state.history || []).forEach((h) => keys.add(h.date));
+      [...keys].sort().forEach((key) => {
+        const saved = historyForDate(key);
+        const plan = saved ? saved.plan : getPlanForDateKey(key);
+        const dateStr = formatDateLong(key);
+        const weekday = formatWeekday(key);
+        state.locations.forEach((loc) => {
+          const pid = plan[loc.id];
+          const person = pid ? personById(pid) : null;
+          const g = person?.groupId ? groupById(person.groupId) : null;
+          const pastCount = pid ? assignmentCount(pid, loc.id) : "";
+          rows.push([
+            key,
+            `${dateStr} (${weekday})`,
+            loc.name,
+            person?.name || "",
+            g?.name || "",
+            pastCount,
+            saved ? "arşiv" : "plan",
+          ]);
         });
-    }
+      });
 
-    function tabloSatirlari(satirlar) {
-        if (satirlar.length === 0) {
-            return '<tr><td colspan="3" class="empty-msg">Konum tanımlı değil. <a href="nobet.html">nobet.html</a> üzerinden ekleyin.</td></tr>';
-        }
-        return satirlar.map(s => `
-            <tr>
-                <td><strong>${s.konum}</strong></td>
-                <td>${s.ad}</td>
-                <td>${s.grup ? `<span class="badge">${s.grup}</span>` : '—'}</td>
-            </tr>
-        `).join('');
-    }
+      const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `nobet_${todayKey()}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
 
-    function gunKarti(baslik, tarih, sinif, gunOffset) {
-        const satirlar = gorevAta(gunOffset);
-        const tarihStr = tarihFormat.format(tarih);
-        const gunStr = gunFormat.format(tarih);
-        const gunStrKap = gunStr.charAt(0).toLocaleUpperCase('tr') + gunStr.slice(1);
-
-        return `
-            <article class="day-card ${sinif}">
-                <div class="day-header">
-                    <div class="day-label">${baslik}</div>
-                    <div class="day-date">${tarihStr}</div>
-                    <div class="day-weekday">${gunStrKap}</div>
-                </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Konum</th>
-                            <th>Personel</th>
-                            <th>Grup</th>
-                        </tr>
-                    </thead>
-                    <tbody>${tabloSatirlari(satirlar)}</tbody>
-                </table>
-            </article>
-        `;
-    }
-
-    function arayuzuGuncelle() {
-        const bugun = new Date();
-        const yarin = gunEkle(bugun, 1);
-
-        document.getElementById('day-grid').innerHTML =
-            gunKarti('Bugün', bugun, 'today', 0) +
-            gunKarti('Yarın', yarin, 'tomorrow', 1);
-
-        const el = document.getElementById('offset-info');
-        if (veri.kisiler.length === 0) {
-            el.textContent = 'Personel eklenmemiş — rotasyon için nobet.html';
-        } else {
-            el.textContent = `Plan günü: +${veri.offset} (her “Sonraki Güne İlerle” bir gün kaydırır)`;
-        }
-    }
-
-    function veriyiKaydet() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(veri));
-        arayuzuGuncelle();
-    }
-
-    function sonrakiGuneGec() {
-        if (veri.kisiler.length === 0) return;
-        veri.offset = (veri.offset + 1) % veri.kisiler.length;
-        veriyiKaydet();
-    }
-
-    function excelIndir() {
-        if (veri.konumlar.length === 0) return alert('İndirecek veri bulunamadı.');
-
-        const bugun = new Date();
-        const yarin = gunEkle(bugun, 1);
-        let csv = '\uFEFF';
-        csv += 'Gün;Tarih;Konum;Personel;Grup\n';
-
-        [
-            { etiket: 'Bugün', tarih: bugun, offset: 0 },
-            { etiket: 'Yarın', tarih: yarin, offset: 1 }
-        ].forEach(gun => {
-            const tarihStr = tarihFormat.format(gun.tarih);
-            gorevAta(gun.offset).forEach(s => {
-                csv += `${gun.etiket};${tarihStr};${s.konum};${s.ad};${s.grup || '—'}\n`;
-            });
-        });
-
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'nobet_gunluk_plan.csv';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-    }
-
-    arayuzuGuncelle();
-</script>
-
+    render();
+  </script>
 </body>
 </html>

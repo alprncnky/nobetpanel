@@ -18,3 +18,7 @@ Manuel Kaydırma (Sıra Değiştirme): Nöbetçi listesindeki aşağı/yukarı o
 Excel/CSV Çıktısı: Excel'in Türkçe karakter sorunu yaşamadan (UTF-8 BOM ile) açabileceği bir dosya indirir.
 
 Gelişmiş Yazdırma (Print CSS): "Yazdır" butonuna bastığında gereksiz butonlar gizlenir ve sadece temiz bir nöbet listesi yazıcıya gönderilir.
+
+---
+PROMPT 2:
+Ben bir kişinin kaç kere aynı yerde görev yaptığınıda görmek istiyorum bu zamana kadar. Mesela Furkan "Beydar" konumunda daha önce 35 kere atanmış zaten önceki günlerde. gibi Bu rakamı tutmak istiyorum. Benim için önemli olan kişi ve konum gün gün liste
