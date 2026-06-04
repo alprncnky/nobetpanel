@@ -20,24 +20,26 @@
       --tomorrow-bg: #fffbeb;
       --hover: #f3f4f6;
       --mono: ui-monospace, "Cascadia Code", monospace;
+      --page-max: 1180px;
+      --page-pad: 1.5rem;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      font-size: 14px;
+      font-size: 16px;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.45;
+      line-height: 1.5;
     }
 
-    .app { max-width: 960px; margin: 0 auto; padding: 0 0 2rem; }
+    .app { max-width: var(--page-max); margin: 0 auto; padding: 0 0 2.5rem; }
 
     .top {
       background: var(--surface);
       border-bottom: 1px solid var(--line);
-      padding: 0.75rem 1rem;
+      padding: 1rem var(--page-pad);
       position: sticky;
       top: 0;
       z-index: 10;
@@ -51,16 +53,24 @@
       justify-content: space-between;
     }
 
-    .brand h1 { font-size: 1rem; font-weight: 700; }
-    .brand p { font-size: 0.75rem; color: var(--muted); }
+    .brand h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 0.9rem; color: var(--muted); margin-top: 0.15rem; }
 
-    .actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 1;
+      justify-content: flex-end;
+      min-width: 0;
+    }
 
     button {
       font: inherit;
-      font-size: 0.8rem;
+      font-size: 0.9rem;
       cursor: pointer;
-      padding: 0.35rem 0.65rem;
+      padding: 0.5rem 0.85rem;
       border: 1px solid var(--line-dark);
       border-radius: 4px;
       background: var(--surface);
@@ -99,13 +109,13 @@
       gap: 0;
       border-bottom: 1px solid var(--line);
       background: var(--surface);
-      padding: 0 1rem;
+      padding: 0 var(--page-pad);
     }
 
     .tab {
       font: inherit;
-      font-size: 0.8rem;
-      padding: 0.6rem 1rem;
+      font-size: 0.95rem;
+      padding: 0.85rem 1.25rem;
       border: none;
       border-bottom: 2px solid transparent;
       background: none;
@@ -120,41 +130,41 @@
       font-weight: 600;
     }
 
-    .panel { display: none; padding: 1rem; }
+    .panel { display: none; padding: 1.35rem var(--page-pad) 1.75rem; }
     .panel.active { display: block; }
 
     .section-title {
-      font-size: 0.7rem;
+      font-size: 0.8rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--muted);
-      margin: 1rem 0 0.4rem;
+      margin: 1.35rem 0 0.55rem;
     }
     .section-title:first-child { margin-top: 0; }
 
     .day-block {
-      margin-bottom: 1.25rem;
+      margin-bottom: 1.5rem;
       border: 1px solid var(--line);
       background: var(--surface);
     }
 
-    .day-block.today { border-left: 3px solid var(--today); }
-    .day-block.tomorrow { border-left: 3px solid var(--tomorrow); }
+    .day-block.today { border-left: 4px solid var(--today); }
+    .day-block.tomorrow { border-left: 4px solid var(--tomorrow); }
 
     .day-caption {
-      padding: 0.5rem 0.75rem;
-      font-weight: 600;
-      font-size: 0.85rem;
+      padding: 0.85rem 1.1rem;
+      font-weight: 700;
+      font-size: 1.05rem;
       border-bottom: 1px solid var(--line);
     }
     .day-block.today .day-caption { background: var(--today-bg); color: var(--today); }
     .day-block.tomorrow .day-caption { background: var(--tomorrow-bg); color: var(--tomorrow); }
 
     .day-caption .meta {
-      font-weight: 400;
+      font-weight: 500;
       color: var(--muted);
-      font-size: 0.8rem;
+      font-size: 0.95rem;
     }
 
     table.data {
@@ -165,20 +175,28 @@
 
     table.data th,
     table.data td {
-      padding: 0.45rem 0.75rem;
+      padding: 0.7rem 1rem;
       text-align: left;
       border-bottom: 1px solid var(--line);
       vertical-align: top;
+      font-size: 0.95rem;
     }
 
     table.data th {
-      font-size: 0.7rem;
-      font-weight: 600;
+      font-size: 0.78rem;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
       color: var(--muted);
       background: #fafafa;
       border-bottom: 1px solid var(--line-dark);
+    }
+
+    #planTables table.plan-table td {
+      font-size: 1rem;
+    }
+    #planTables table.plan-table td:first-child {
+      font-weight: 600;
     }
 
     table.data tr:last-child td { border-bottom: none; }
@@ -188,9 +206,9 @@
       text-align: right;
       font-variant-numeric: tabular-nums;
       font-family: var(--mono);
-      font-size: 0.85rem;
+      font-size: 0.95rem;
       color: var(--muted);
-      width: 5rem;
+      width: 6rem;
     }
     table.data td.num strong { color: var(--text); }
 
@@ -239,9 +257,9 @@
     }
 
     .empty {
-      padding: 1.5rem 0.75rem;
+      padding: 2rem 1rem;
       color: var(--muted);
-      font-size: 0.85rem;
+      font-size: 0.95rem;
       text-align: center;
       background: var(--surface);
       border: 1px dashed var(--line);
@@ -255,16 +273,16 @@
       flex-wrap: wrap;
     }
 
-    .bar .note { font-size: 0.8rem; color: var(--muted); flex: 1; min-width: 12rem; }
+    .bar .note { font-size: 0.92rem; color: var(--muted); flex: 1; min-width: 12rem; line-height: 1.45; }
 
     .filter-row {
-      --filter-control-h: 2.125rem;
+      --filter-control-h: 2.5rem;
       display: grid;
       grid-template-columns: repeat(3, minmax(11rem, 1fr));
       gap: 1rem 1.25rem;
       align-items: end;
-      margin-bottom: 0.75rem;
-      padding: 0.75rem;
+      margin-bottom: 1rem;
+      padding: 1rem 1.1rem;
       background: var(--surface);
       border: 1px solid var(--line);
     }
@@ -284,7 +302,7 @@
       min-width: 0;
     }
     .filter-field-label {
-      font-size: 0.7rem;
+      font-size: 0.78rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.03em;
@@ -296,12 +314,12 @@
       height: var(--filter-control-h);
       margin: 0;
       font: inherit;
-      font-size: 0.85rem;
+      font-size: 0.95rem;
       font-weight: 400;
       letter-spacing: 0;
       text-transform: none;
       color: var(--text);
-      padding: 0 0.55rem;
+      padding: 0 0.65rem;
       border: 1px solid var(--line-dark);
       border-radius: 4px;
       background: var(--surface);
@@ -334,8 +352,8 @@
 
     .tag {
       display: inline-block;
-      font-size: 0.7rem;
-      padding: 0.1rem 0.4rem;
+      font-size: 0.75rem;
+      padding: 0.15rem 0.45rem;
       border-radius: 3px;
       background: var(--accent-bg);
       color: var(--accent);
@@ -344,30 +362,26 @@
     .tag.plan { background: #f3f4f6; color: var(--muted); }
     .tag.archive { background: #ecfdf5; color: var(--today); }
     .tag.leave {
-      margin-left: 0.35rem;
+      margin-left: 0.4rem;
       vertical-align: baseline;
-      font-size: 0.65rem;
+      font-size: 0.72rem;
       background: #f3e8ff;
       color: #7e22ce;
       border: 1px solid #d8b4fe;
     }
 
     .btn-settings {
-      position: fixed;
-      top: 0.65rem;
-      right: 0.65rem;
-      z-index: 30;
-      width: 2.35rem;
-      height: 2.35rem;
+      width: 2.5rem;
+      height: 2.5rem;
+      min-width: 2.5rem;
+      margin-left: 0.35rem;
       padding: 0;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       border-radius: 50%;
-      background: var(--surface);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      flex-shrink: 0;
     }
-    .btn-settings:hover { background: var(--hover); }
     .btn-settings svg { display: block; }
 
     dialog {
@@ -379,7 +393,7 @@
       margin: auto;
     }
     dialog::backdrop { background: rgba(0,0,0,0.35); }
-    dialog.settings-dialog { max-width: 400px; padding: 1.25rem; }
+    dialog.settings-dialog { max-width: 440px; padding: 1.35rem; }
     .settings-danger {
       width: 100%;
       margin-top: 0.75rem;
@@ -419,7 +433,7 @@
       border-color: var(--line);
       color: var(--muted);
     }
-    dialog h2 { font-size: 0.95rem; margin-bottom: 0.75rem; }
+    dialog h2 { font-size: 1.1rem; margin-bottom: 0.85rem; }
     label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
     input, select {
       width: 100%;
@@ -450,13 +464,6 @@
   </style>
 </head>
 <body>
-  <button type="button" class="btn-settings no-print" id="btnSettings" title="Ayarlar" aria-label="Ayarlar">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="3"/>
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-    </svg>
-  </button>
-
   <div class="app">
     <header class="top no-print">
       <div class="top-row">
@@ -471,6 +478,12 @@
           <button type="button" class="save-pending" id="btnAdvance">● Bugünü kaydet</button>
           <button type="button" id="btnCsv">Excel İndir</button>
           <button type="button" id="btnPrint">Yazdır</button>
+          <button type="button" class="btn-settings" id="btnSettings" title="Ayarlar" aria-label="Ayarlar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
         </div>
       </div>
     </header>
