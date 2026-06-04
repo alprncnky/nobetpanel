@@ -369,6 +369,30 @@
       color: #7e22ce;
       border: 1px solid #d8b4fe;
     }
+    .tag.role-degisimci {
+      margin-left: 0.4rem;
+      font-size: 0.72rem;
+      background: #fff7ed;
+      color: #c2410c;
+      border: 1px solid #fdba74;
+    }
+    .degisimci-block {
+      margin-top: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    .degisimci-block .degisimci-title {
+      font-weight: 600;
+      color: #9a3412;
+      margin-bottom: 0.35rem;
+    }
+    .degisimci-block ul { margin: 0; padding-left: 1.15rem; }
+    .degisimci-block li { margin: 0.15rem 0; }
+    td.role-gorevli { color: var(--text); }
+    td.role-degisimci { color: #c2410c; font-weight: 600; }
 
     .btn-settings {
       width: 2.5rem;
@@ -600,7 +624,7 @@
     <!-- TANIMLAR -->
     <section class="panel" id="panel-setup" data-panel="setup">
       <div class="bar no-print">
-        <span class="note">Alanları doğrudan düzenleyin; grup ataması listeden değişir. Silmek için × kullanın.</span>
+        <span class="note">Alanları doğrudan düzenleyin. <strong>Rol</strong> bugüne göre hesaplanır: her grupta nöbet sırasına göre sırayla bir kişi <strong>Değişimci</strong>, diğerleri <strong>Görevli</strong>; konumlara yalnız görevliler yazılır.</span>
       </div>
       <p class="section-title">Nöbet sırası</p>
       <table class="data">
@@ -609,6 +633,7 @@
             <th style="width:2.5rem">#</th>
             <th>Kişi</th>
             <th>Grup</th>
+            <th>Rol</th>
             <th class="actions">Sıra</th>
           </tr>
         </thead>
@@ -623,7 +648,7 @@
 
       <p class="section-title">Kişiler</p>
       <table class="data">
-        <thead><tr><th>Ad soyad</th><th>Grup</th><th class="actions"></th></tr></thead>
+        <thead><tr><th>Ad soyad</th><th>Grup</th><th>Rol</th><th class="actions"></th></tr></thead>
         <tbody id="peopleBody"></tbody>
       </table>
 
@@ -694,6 +719,9 @@
       annual: "Yıllık İzin",
       other: "Diğer",
     };
+
+    const ROLE = { GOREVLI: "gorevli", DEGISIMCI: "degisimci" };
+    const ROLE_LABEL = { gorevli: "Görevli", degisimci: "Değişimci" };
 
     const RETENTION_MONTHS = 3;
 
@@ -866,15 +894,69 @@
       state.rotationOrder = state.rotationOrder.filter((id) => state.people.some((p) => p.id === id));
     }
 
+    function rotationGroupMembers(groupId) {
+      return state.rotationOrder.filter((id) => personById(id)?.groupId === groupId);
+    }
+
+    /** Grupta sırayla her gün bir kişi Değişimci; grupsuzlar ve tek kişilik gruplar hep Görevli */
+    function personRoleForDayIndex(personId, dayIndex) {
+      const p = personById(personId);
+      if (!p?.groupId) return ROLE.GOREVLI;
+      const members = rotationGroupMembers(p.groupId);
+      if (members.length <= 1) return ROLE.GOREVLI;
+      const pos = members.indexOf(personId);
+      if (pos < 0) return ROLE.GOREVLI;
+      const degisimciPos = ((dayIndex % members.length) + members.length) % members.length;
+      return pos === degisimciPos ? ROLE.DEGISIMCI : ROLE.GOREVLI;
+    }
+
+    function roleLabel(role) {
+      return ROLE_LABEL[role] || role || "—";
+    }
+
+    function roleCellClass(role) {
+      return role === ROLE.DEGISIMCI ? "role-degisimci" : "role-gorevli";
+    }
+
+    function activeDutyPool(dayIndex) {
+      return state.rotationOrder.filter(
+        (id) => personRoleForDayIndex(id, dayIndex) === ROLE.GOREVLI
+      );
+    }
+
     function buildPlanForDayIndex(dayIndex) {
       const locs = state.locations;
-      const order = state.rotationOrder;
+      const order = activeDutyPool(dayIndex);
       if (!locs.length || !order.length) return {};
       const plan = {};
       locs.forEach((loc, j) => {
         plan[loc.id] = order[(dayIndex + j) % order.length];
       });
       return plan;
+    }
+
+    function degisimciPeopleForDayIndex(dayIndex) {
+      return state.rotationOrder
+        .filter((id) => personRoleForDayIndex(id, dayIndex) === ROLE.DEGISIMCI)
+        .map((id) => personById(id))
+        .filter(Boolean);
+    }
+
+    function renderDegisimciBlock(dateKey) {
+      const dayIndex = daysFromAnchor(dateKey);
+      const people = degisimciPeopleForDayIndex(dayIndex);
+      if (!people.length) return "";
+      const items = people
+        .map((p) => {
+          const g = p.groupId ? groupById(p.groupId) : null;
+          const gPart = g ? ` <span style="color:var(--muted)">(${escapeHtml(g.name)})</span>` : "";
+          return `<li>${renderPersonCell(p, dateKey)}${gPart}</li>`;
+        })
+        .join("");
+      return `<div class="degisimci-block">
+        <div class="degisimci-title">Değişimci</div>
+        <ul>${items}</ul>
+      </div>`;
     }
 
     function daysFromAnchor(key) {
@@ -991,6 +1073,7 @@
                 </thead>
                 <tbody>${rows}</tbody>
               </table>
+              ${renderDegisimciBlock(key)}
             </div>`;
         })
         .join("");
@@ -1163,15 +1246,19 @@
     }
 
     function renderSetup() {
+      const todayDayIndex = daysFromAnchor(appTodayKey());
+
       document.getElementById("rotationBody").innerHTML =
         state.rotationOrder
           .map((id, i) => {
             const p = personById(id);
             if (!p) return "";
+            const role = personRoleForDayIndex(p.id, todayDayIndex);
             return `<tr>
               <td class="order-num">${i + 1}</td>
               <td><input type="text" class="cell-input" data-edit-person-name="${p.id}" value="${escapeAttr(p.name)}" /></td>
               <td><select class="cell-input" data-edit-person-group="${p.id}">${groupSelectHtml(p.groupId)}</select></td>
+              <td class="${roleCellClass(role)}">${escapeHtml(roleLabel(role))}</td>
               <td class="actions">
                 <button type="button" class="icon" data-rot="up" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button>
                 <button type="button" class="icon" data-rot="down" data-i="${i}" ${i === state.rotationOrder.length - 1 ? "disabled" : ""}>↓</button>
@@ -1179,7 +1266,7 @@
             </tr>`;
           })
           .join("") ||
-        `<tr><td colspan="4" style="color:var(--muted)">Kişi ekleyin</td></tr>`;
+        `<tr><td colspan="5" style="color:var(--muted)">Kişi ekleyin</td></tr>`;
 
       document.getElementById("locationsBody").innerHTML =
         state.locations
@@ -1194,24 +1281,34 @@
       document.getElementById("peopleBody").innerHTML =
         state.people
           .map((p) => {
+            const role = personRoleForDayIndex(p.id, todayDayIndex);
             return `<tr>
               <td><input type="text" class="cell-input" data-edit-person-name="${p.id}" value="${escapeAttr(p.name)}" /></td>
               <td><select class="cell-input" data-edit-person-group="${p.id}">${groupSelectHtml(p.groupId)}</select></td>
+              <td class="${roleCellClass(role)}">${escapeHtml(roleLabel(role))}</td>
               <td class="actions"><button type="button" class="danger icon" data-del-person="${p.id}">×</button></td>
             </tr>`;
           })
-          .join("") || `<tr><td colspan="3" style="color:var(--muted)">—</td></tr>`;
+          .join("") || `<tr><td colspan="4" style="color:var(--muted)">—</td></tr>`;
 
       document.getElementById("groupsBody").innerHTML =
         state.groups
           .map((g) => {
-            const members = state.people
-              .filter((p) => p.groupId === g.id)
-              .map((p) => p.name)
-              .join(", ");
+            const members = state.people.filter((p) => p.groupId === g.id);
+            const degisimciId = rotationGroupMembers(g.id).find(
+              (id) => personRoleForDayIndex(id, todayDayIndex) === ROLE.DEGISIMCI
+            );
+            const memberText = members.length
+              ? members
+                  .map((p) => {
+                    const suffix = p.id === degisimciId ? " (Değişimci)" : "";
+                    return p.name + suffix;
+                  })
+                  .join(", ")
+              : "";
             return `<tr>
               <td><input type="text" class="cell-input" data-edit-group="${g.id}" value="${escapeAttr(g.name)}" /></td>
-              <td class="readonly-members">${members ? escapeHtml(members) : "—"}</td>
+              <td class="readonly-members">${memberText ? escapeHtml(memberText) : "—"}</td>
               <td class="actions"><button type="button" class="danger icon" data-del-group="${g.id}">×</button></td>
             </tr>`;
           })
@@ -1362,7 +1459,8 @@
       const key = appTodayKey();
       const plan = getPlanForDateKey(key);
       const dayLabel = `${formatDateLong(key)} (${formatWeekday(key)})`;
-      const rows = [["Tarih", "Gun", "Konum", "Kisi", "Grup", "Gecmis_kez"]];
+      const dayIndex = daysFromAnchor(key);
+      const rows = [["Tarih", "Gun", "Konum", "Kisi", "Grup", "Rol", "Gecmis_kez"]];
 
       state.locations.forEach((loc) => {
         const pid = plan[loc.id];
@@ -1374,9 +1472,30 @@
           loc.name,
           person?.name || "",
           g?.name || "",
+          person ? roleLabel(personRoleForDayIndex(person.id, dayIndex)) : "",
           pid ? assignmentCount(pid, loc.id) : "",
         ]);
       });
+
+      rows.push([]);
+      rows.push(["Bugun degisimci"]);
+      rows.push(["Tarih", "Gun", "Kisi", "Grup", "Rol"]);
+
+      const degisimciler = degisimciPeopleForDayIndex(dayIndex);
+      if (degisimciler.length) {
+        degisimciler.forEach((p) => {
+          const g = p.groupId ? groupById(p.groupId) : null;
+          rows.push([
+            key,
+            dayLabel,
+            p.name,
+            g?.name || "",
+            roleLabel(ROLE.DEGISIMCI),
+          ]);
+        });
+      } else {
+        rows.push([key, dayLabel, "—", "", ""]);
+      }
 
       rows.push([]);
       rows.push(["Bugun izinli kisiler"]);
