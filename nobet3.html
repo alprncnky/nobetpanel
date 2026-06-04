@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SıraNöbet — Liste</title>
+  <style>
+    :root {
+      --bg: #f8f9fb;
+      --surface: #fff;
+      --text: #111827;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --line-dark: #d1d5db;
+      --accent: #1d4ed8;
+      --accent-bg: #eff6ff;
+      --today: #047857;
+      --today-bg: #ecfdf5;
+      --tomorrow: #b45309;
+      --tomorrow-bg: #fffbeb;
+      --hover: #f3f4f6;
+      --mono: ui-monospace, "Cascadia Code", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .app { max-width: 960px; margin: 0 auto; padding: 0 0 2rem; }
+
+    .top {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      padding: 0.75rem 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      justify-content: space-between;
+    }
+
+    .brand h1 { font-size: 1rem; font-weight: 700; }
+    .brand p { font-size: 0.75rem; color: var(--muted); }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+    button {
+      font: inherit;
+      font-size: 0.8rem;
+      cursor: pointer;
+      padding: 0.35rem 0.65rem;
+      border: 1px solid var(--line-dark);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    button:hover { background: var(--hover); }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #1e40af; }
+    button.danger { color: #b91c1c; border-color: #fecaca; }
+    button.icon { padding: 0.2rem 0.45rem; min-width: 1.6rem; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.test {
+      border-color: #fcd34d;
+      background: #fffbeb;
+      color: #92400e;
+    }
+    button.test:hover { background: #fef3c7; }
+
+    .sim-banner {
+      display: none;
+      padding: 0.5rem 1rem;
+      font-size: 0.8rem;
+      background: #fffbeb;
+      border-bottom: 1px solid #fcd34d;
+      color: #92400e;
+    }
+    .sim-banner.visible { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; justify-content: space-between; }
+    .sim-banner strong { font-weight: 600; }
+
+    .tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+      padding: 0 1rem;
+    }
+
+    .tab {
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 0.6rem 1rem;
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: none;
+      border-radius: 0;
+      color: var(--muted);
+      margin-bottom: -1px;
+    }
+    .tab:hover { color: var(--text); background: var(--hover); }
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .panel { display: none; padding: 1rem; }
+    .panel.active { display: block; }
+
+    .section-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 1rem 0 0.4rem;
+    }
+    .section-title:first-child { margin-top: 0; }
+
+    .day-block {
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .day-block.today { border-left: 3px solid var(--today); }
+    .day-block.tomorrow { border-left: 3px solid var(--tomorrow); }
+
+    .day-caption {
+      padding: 0.5rem 0.75rem;
+      font-weight: 600;
+      font-size: 0.85rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .day-block.today .day-caption { background: var(--today-bg); color: var(--today); }
+    .day-block.tomorrow .day-caption { background: var(--tomorrow-bg); color: var(--tomorrow); }
+
+    .day-caption .meta {
+      font-weight: 400;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    table.data {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+    }
+
+    table.data th,
+    table.data td {
+      padding: 0.45rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    table.data th {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      background: #fafafa;
+      border-bottom: 1px solid var(--line-dark);
+    }
+
+    table.data tr:last-child td { border-bottom: none; }
+    table.data tbody tr:hover { background: var(--hover); }
+
+    table.data td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--muted);
+      width: 5rem;
+    }
+    table.data td.num strong { color: var(--text); }
+
+    table.data td.actions { width: 4.5rem; text-align: right; white-space: nowrap; }
+
+    .empty {
+      padding: 1.5rem 0.75rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+      background: var(--surface);
+      border: 1px dashed var(--line);
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .bar .note { font-size: 0.8rem; color: var(--muted); flex: 1; min-width: 12rem; }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 3px;
+      background: var(--accent-bg);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .tag.plan { background: #f3f4f6; color: var(--muted); }
+    .tag.archive { background: #ecfdf5; color: var(--today); }
+
+    dialog {
+      border: 1px solid var(--line-dark);
+      border-radius: 6px;
+      padding: 1rem;
+      max-width: 360px;
+      width: calc(100% - 2rem);
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.35); }
+    dialog h2 { font-size: 0.95rem; margin-bottom: 0.75rem; }
+    label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
+    input, select {
+      width: 100%;
+      font: inherit;
+      padding: 0.45rem 0.5rem;
+      border: 1px solid var(--line-dark);
+      border-radius: 4px;
+      margin-bottom: 0.65rem;
+    }
+    .dialog-foot { display: flex; justify-content: flex-end; gap: 0.35rem; margin-top: 0.25rem; }
+    .hint { font-size: 0.75rem; color: var(--muted); margin: -0.35rem 0 0.5rem; }
+
+    .order-num {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      width: 2rem;
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      .tabs { display: none; }
+      .panel { display: none !important; }
+      .panel.print-show { display: block !important; }
+      body { background: #fff; font-size: 11pt; }
+      .day-block { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top no-print">
+      <div class="top-row">
+        <div class="brand">
+          <h1>SıraNöbet</h1>
+          <p>Liste görünümü — gün · konum · kişi</p>
+        </div>
+        <div class="actions">
+          <button type="button" data-open="dlgLocation">+ Konum</button>
+          <button type="button" data-open="dlgPerson">+ Kişi</button>
+          <button type="button" data-open="dlgGroup">+ Grup</button>
+          <button type="button" class="primary" id="btnAdvance">Sonraki güne ilerle</button>
+          <button type="button" class="test" id="btnTestDay" title="Bugünü arşive yaz, takvimi 1 gün ileri al">Test: +1 gün</button>
+          <button type="button" class="test" id="btnTestReset" title="Simüle tarihi gerçek bugüne döndür">Test sıfırla</button>
+          <button type="button" id="btnCsv">CSV</button>
+          <button type="button" id="btnPrint">Yazdır</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="sim-banner no-print" id="simBanner">
+      <span id="simBannerText"></span>
+      <button type="button" class="test" id="btnTestResetBanner">Tarihi sıfırla</button>
+    </div>
+
+    <nav class="tabs no-print" role="tablist">
+      <button type="button" class="tab active" data-tab="plan">Plan</button>
+      <button type="button" class="tab" data-tab="history">Geçmiş</button>
+      <button type="button" class="tab" data-tab="counts">Sayılar</button>
+      <button type="button" class="tab" data-tab="setup">Tanımlar & sıra</button>
+    </nav>
+
+    <!-- PLAN -->
+    <section class="panel active print-show" id="panel-plan" data-panel="plan">
+      <div class="bar no-print">
+        <span class="note">Her satır: konum → kişi. Geçmiş sütunu arşiv sayısı. Deneme için üstte <strong>Test: +1 gün</strong> (bugünü arşivler, tarihi ileri alır).</span>
+      </div>
+      <div id="planTables"></div>
+    </section>
+
+    <!-- GEÇMİŞ -->
+    <section class="panel print-show" id="panel-history" data-panel="history">
+      <div class="bar no-print">
+        <span class="note">Tek tablo — gün gün tüm atamalar. <strong>Sonraki güne ilerle</strong> ile bugün buraya eklenir.</span>
+      </div>
+      <table class="data" id="tableHistory">
+        <thead>
+          <tr>
+            <th>Tarih</th>
+            <th>Gün</th>
+            <th>Konum</th>
+            <th>Kişi</th>
+            <th class="num">O güne kadar</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </section>
+
+    <!-- SAYILAR -->
+    <section class="panel" id="panel-counts" data-panel="counts">
+      <div class="bar no-print">
+        <span class="note">Kişi + konum bazında toplam atama (kayıtlı geçmiş).</span>
+      </div>
+      <table class="data" id="tableCounts">
+        <thead>
+          <tr>
+            <th>Kişi</th>
+            <th>Konum</th>
+            <th class="num">Toplam (kez)</th>
+          </tr>
+        </thead>
+        <tbody id="countsBody"></tbody>
+      </table>
+    </section>
+
+    <!-- TANIMLAR -->
+    <section class="panel" id="panel-setup" data-panel="setup">
+      <p class="section-title">Nöbet sırası</p>
+      <table class="data">
+        <thead>
+          <tr>
+            <th style="width:2.5rem">#</th>
+            <th>Kişi</th>
+            <th>Grup</th>
+            <th class="actions">Sıra</th>
+          </tr>
+        </thead>
+        <tbody id="rotationBody"></tbody>
+      </table>
+
+      <p class="section-title">Konumlar</p>
+      <table class="data">
+        <thead><tr><th>Yer adı</th><th class="actions"></th></tr></thead>
+        <tbody id="locationsBody"></tbody>
+      </table>
+
+      <p class="section-title">Kişiler</p>
+      <table class="data">
+        <thead><tr><th>Ad soyad</th><th>Grup</th><th class="actions"></th></tr></thead>
+        <tbody id="peopleBody"></tbody>
+      </table>
+
+      <p class="section-title">Gruplar</p>
+      <table class="data">
+        <thead><tr><th>Grup</th><th>Üyeler</th><th class="actions"></th></tr></thead>
+        <tbody id="groupsBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <dialog id="dlgLocation">
+    <h2>Konum ekle</h2>
+    <label for="inpLocation">Yer adı</label>
+    <input id="inpLocation" type="text" placeholder="Örn: Beydar" autocomplete="off" />
+    <div class="dialog-foot">
+      <button type="button" data-close>İptal</button>
+      <button type="button" class="primary" id="saveLocation">Ekle</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgPerson">
+    <h2>Kişi ekle</h2>
+    <label for="inpPerson">Ad soyad</label>
+    <input id="inpPerson" type="text" autocomplete="off" />
+    <label for="selPersonGroup">Grup</label>
+    <select id="selPersonGroup"><option value="">— Yok —</option></select>
+    <div class="dialog-foot">
+      <button type="button" data-close>İptal</button>
+      <button type="button" class="primary" id="savePerson">Ekle</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgGroup">
+    <h2>Grup ekle</h2>
+    <label for="inpGroup">Grup adı</label>
+    <input id="inpGroup" type="text" autocomplete="off" />
+    <p class="hint">Kişi eklerken bu gruba bağlayabilirsiniz.</p>
+    <div class="dialog-foot">
+      <button type="button" data-close>İptal</button>
+      <button type="button" class="primary" id="saveGroup">Ekle</button>
+    </div>
+  </dialog>
+
+  <script>
+    const STORAGE_V3 = "siranobet_v3";
+    const STORAGE_V2 = "siranobet_v2";
+
+    const uid = () => crypto.randomUUID?.() || Date.now() + "-" + Math.random().toString(16).slice(2);
+
+    function todayKey() {
+      return fmtKey(new Date());
+    }
+    function tomorrowKey() {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return fmtKey(d);
+    }
+
+    function shiftKey(key, days) {
+      const d = parseKey(key);
+      d.setDate(d.getDate() + days);
+      return fmtKey(d);
+    }
+
+    /** Test modunda sanal bugün / yarın (gerçek takvim + testDayOffset) */
+    function appTodayKey() {
+      const offset = state.testDayOffset || 0;
+      if (!offset) return todayKey();
+      return shiftKey(todayKey(), offset);
+    }
+    function appTomorrowKey() {
+      return shiftKey(appTodayKey(), 1);
+    }
+
+    function fmtKey(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function parseKey(key) {
+      const [y, m, day] = key.split("-").map(Number);
+      return new Date(y, m - 1, day);
+    }
+    function formatDateLong(key) {
+      return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" }).format(parseKey(key));
+    }
+    function formatWeekday(key) {
+      return new Intl.DateTimeFormat("tr-TR", { weekday: "long" }).format(parseKey(key));
+    }
+    function formatDateShort(key) {
+      return new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(parseKey(key));
+    }
+
+    function defaultState() {
+      return {
+        locations: [],
+        people: [],
+        groups: [],
+        rotationOrder: [],
+        schedule: {},
+        dayIndex: 0,
+        history: [],
+        testDayOffset: 0,
+      };
+    }
+
+    function load() {
+      for (const key of [STORAGE_V3, STORAGE_V2]) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+        } catch { /* */ }
+      }
+      return defaultState();
+    }
+
+    let state = load();
+
+    function persist() {
+      localStorage.setItem(STORAGE_V3, JSON.stringify(state));
+      render();
+    }
+
+    function personById(id) { return state.people.find((p) => p.id === id); }
+    function locationById(id) { return state.locations.find((l) => l.id === id); }
+    function groupById(id) { return state.groups.find((g) => g.id === id); }
+
+    function escapeHtml(s) {
+      const d = document.createElement("div");
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function syncRotationOrder() {
+      const ids = new Set(state.rotationOrder);
+      state.people.forEach((p) => {
+        if (!ids.has(p.id)) { state.rotationOrder.push(p.id); ids.add(p.id); }
+      });
+      state.rotationOrder = state.rotationOrder.filter((id) => state.people.some((p) => p.id === id));
+    }
+
+    function buildPlanForDayIndex(dayIndex) {
+      const locs = state.locations;
+      const order = state.rotationOrder;
+      if (!locs.length || !order.length) return {};
+      const plan = {};
+      locs.forEach((loc, j) => {
+        plan[loc.id] = order[(dayIndex + j) % order.length];
+      });
+      return plan;
+    }
+
+    function daysFromAnchor(key) {
+      const anchor = state.scheduleAnchor || todayKey();
+      return Math.round((parseKey(key) - parseKey(anchor)) / 86400000);
+    }
+
+    function getPlanForDateKey(key) {
+      if (state.schedule[key]) return { ...state.schedule[key] };
+      return buildPlanForDayIndex(state.dayIndex + daysFromAnchor(key));
+    }
+
+    function historyForDate(key) {
+      return (state.history || []).find((h) => h.date === key);
+    }
+
+    function assignmentCount(personId, locationId) {
+      let n = 0;
+      for (const day of state.history || []) {
+        if (day.plan?.[locationId] === personId) n++;
+      }
+      return n;
+    }
+
+    function commitDay(dateKey) {
+      if (!state.history) state.history = [];
+      if (historyForDate(dateKey)) return;
+      const plan = getPlanForDateKey(dateKey);
+      if (!Object.values(plan).some(Boolean)) return;
+      state.history.push({ date: dateKey, plan: { ...plan } });
+      state.history.sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function buildCumulativeSnapshots() {
+      const snapByDate = {};
+      const totals = {};
+      for (const day of [...(state.history || [])].sort((a, b) => a.date.localeCompare(b.date))) {
+        snapByDate[day.date] = {};
+        for (const [locId, personId] of Object.entries(day.plan || {})) {
+          if (!personId) continue;
+          const key = `${personId}|${locId}`;
+          totals[key] = (totals[key] || 0) + 1;
+          snapByDate[day.date][key] = totals[key];
+        }
+      }
+      return snapByDate;
+    }
+
+    function renderPlanTables() {
+      const el = document.getElementById("planTables");
+      const locs = state.locations;
+      if (!locs.length) {
+        el.innerHTML = '<p class="empty">Konum ekleyin, ardından kişi ve sıra tanımlayın.</p>';
+        return;
+      }
+
+      const days = [
+        { label: "BUGÜN", key: appTodayKey(), cls: "today" },
+        { label: "YARIN", key: appTomorrowKey(), cls: "tomorrow" },
+      ];
+
+      el.innerHTML = days
+        .map(({ label, key, cls }) => {
+          const plan = getPlanForDateKey(key);
+          const archived = !!historyForDate(key);
+          const rows = locs
+            .map((loc) => {
+              const pid = plan[loc.id];
+              const person = pid ? personById(pid) : null;
+              const past = pid ? assignmentCount(pid, loc.id) : "—";
+              const pastCell = pid && past > 0
+                ? `<strong>${past}</strong> kez`
+                : past === 0 && pid
+                  ? "0"
+                  : "—";
+              return `<tr>
+                <td>${escapeHtml(loc.name)}</td>
+                <td>${person ? escapeHtml(person.name) : "<span style='color:var(--muted)'>—</span>"}</td>
+                <td class="num">${pastCell}</td>
+              </tr>`;
+            })
+            .join("");
+
+          return `
+            <div class="day-block ${cls}">
+              <div class="day-caption">
+                ${label}
+                <span class="meta"> — ${escapeHtml(formatDateLong(key))}, ${escapeHtml(formatWeekday(key))}</span>
+                ${archived ? ' <span class="tag archive">arşiv</span>' : ' <span class="tag plan">plan</span>'}
+              </div>
+              <table class="data">
+                <thead>
+                  <tr>
+                    <th>Konum</th>
+                    <th>Kişi</th>
+                    <th class="num">Geçmişte</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>`;
+        })
+        .join("");
+    }
+
+    function renderHistoryTable() {
+      const body = document.getElementById("historyBody");
+      const days = state.history || [];
+      if (!days.length) {
+        body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Kayıt yok. Plan sekmesinden <strong>Sonraki güne ilerle</strong> kullanın.</td></tr>`;
+        return;
+      }
+
+      const snap = buildCumulativeSnapshots();
+      const rows = [];
+
+      for (const day of [...days].sort((a, b) => b.date.localeCompare(a.date))) {
+        const entries = Object.entries(day.plan || {}).filter(([, pid]) => pid);
+        entries.sort((a, b) => {
+          const la = locationById(a[0])?.name || "";
+          const lb = locationById(b[0])?.name || "";
+          return la.localeCompare(lb, "tr");
+        });
+
+        entries.forEach(([locId, personId]) => {
+          const loc = locationById(locId);
+          const person = personById(personId);
+          const cum = snap[day.date]?.[`${personId}|${locId}`] ?? "—";
+          rows.push(`<tr>
+            <td>${escapeHtml(formatDateShort(day.date))}</td>
+            <td>${escapeHtml(formatWeekday(day.date))}</td>
+            <td>${escapeHtml(loc?.name || "?")}</td>
+            <td>${escapeHtml(person?.name || "(silinmiş)")}</td>
+            <td class="num">${cum}. görev</td>
+          </tr>`);
+        });
+      }
+
+      body.innerHTML = rows.join("");
+    }
+
+    function renderCountsTable() {
+      const body = document.getElementById("countsBody");
+      const items = [];
+
+      state.people.forEach((p) => {
+        state.locations.forEach((l) => {
+          const n = assignmentCount(p.id, l.id);
+          if (n > 0) items.push({ person: p.name, loc: l.name, n });
+        });
+      });
+
+      items.sort((a, b) => b.n - a.n || a.person.localeCompare(b.person, "tr"));
+
+      if (!items.length) {
+        body.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--muted)">Henüz kayıtlı atama yok.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = items
+        .map(
+          (it) => `<tr>
+            <td>${escapeHtml(it.person)}</td>
+            <td>${escapeHtml(it.loc)}</td>
+            <td class="num"><strong>${it.n}</strong></td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    function renderSetup() {
+      document.getElementById("rotationBody").innerHTML =
+        state.rotationOrder
+          .map((id, i) => {
+            const p = personById(id);
+            if (!p) return "";
+            const g = p.groupId ? groupById(p.groupId) : null;
+            return `<tr>
+              <td class="order-num">${i + 1}</td>
+              <td>${escapeHtml(p.name)}</td>
+              <td>${g ? escapeHtml(g.name) : "—"}</td>
+              <td class="actions">
+                <button type="button" class="icon" data-rot="up" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button>
+                <button type="button" class="icon" data-rot="down" data-i="${i}" ${i === state.rotationOrder.length - 1 ? "disabled" : ""}>↓</button>
+              </td>
+            </tr>`;
+          })
+          .join("") ||
+        `<tr><td colspan="4" style="color:var(--muted)">Kişi ekleyin</td></tr>`;
+
+      document.getElementById("locationsBody").innerHTML =
+        state.locations
+          .map(
+            (l) => `<tr>
+              <td>${escapeHtml(l.name)}</td>
+              <td class="actions"><button type="button" class="danger icon" data-del-loc="${l.id}">×</button></td>
+            </tr>`
+          )
+          .join("") || `<tr><td colspan="2" style="color:var(--muted)">—</td></tr>`;
+
+      document.getElementById("peopleBody").innerHTML =
+        state.people
+          .map((p) => {
+            const g = p.groupId ? groupById(p.groupId) : null;
+            return `<tr>
+              <td>${escapeHtml(p.name)}</td>
+              <td>${g ? escapeHtml(g.name) : "—"}</td>
+              <td class="actions"><button type="button" class="danger icon" data-del-person="${p.id}">×</button></td>
+            </tr>`;
+          })
+          .join("") || `<tr><td colspan="3" style="color:var(--muted)">—</td></tr>`;
+
+      document.getElementById("groupsBody").innerHTML =
+        state.groups
+          .map((g) => {
+            const members = state.people
+              .filter((p) => p.groupId === g.id)
+              .map((p) => p.name)
+              .join(", ");
+            return `<tr>
+              <td>${escapeHtml(g.name)}</td>
+              <td style="color:var(--muted);font-size:0.85rem">${members ? escapeHtml(members) : "—"}</td>
+              <td class="actions"><button type="button" class="danger icon" data-del-group="${g.id}">×</button></td>
+            </tr>`;
+          })
+          .join("") || `<tr><td colspan="3" style="color:var(--muted)">—</td></tr>`;
+    }
+
+    function fillGroupSelect() {
+      const sel = document.getElementById("selPersonGroup");
+      sel.innerHTML = '<option value="">— Yok —</option>';
+      state.groups.forEach((g) => {
+        const o = document.createElement("option");
+        o.value = g.id;
+        o.textContent = g.name;
+        sel.appendChild(o);
+      });
+    }
+
+    function render() {
+      syncRotationOrder();
+      if (!state.scheduleAnchor) {
+        state.scheduleAnchor = todayKey();
+        localStorage.setItem(STORAGE_V3, JSON.stringify(state));
+      }
+      renderPlanTables();
+      renderHistoryTable();
+      renderCountsTable();
+      renderSetup();
+      fillGroupSelect();
+      renderSimBanner();
+    }
+
+    function renderSimBanner() {
+      const banner = document.getElementById("simBanner");
+      const offset = state.testDayOffset || 0;
+      if (!offset) {
+        banner.classList.remove("visible");
+        return;
+      }
+      banner.classList.add("visible");
+      document.getElementById("simBannerText").innerHTML =
+        `<strong>Test modu</strong> — Ekrandaki bugün: ${escapeHtml(formatDateLong(appTodayKey()))}. ` +
+        `Gerçek takvim: ${escapeHtml(formatDateLong(todayKey()))}. ` +
+        `Simülasyon: +${offset} gün`;
+    }
+
+    function advanceDay({ useSimulatedCalendar }) {
+      if (!state.locations.length || !state.rotationOrder.length) {
+        alert("Önce konum ve kişi ekleyin.");
+        return;
+      }
+      const dateKey = useSimulatedCalendar ? appTodayKey() : todayKey();
+      const committed = historyForDate(dateKey);
+      commitDay(dateKey);
+      state.dayIndex += 1;
+      if (useSimulatedCalendar) {
+        state.testDayOffset = (state.testDayOffset || 0) + 1;
+      }
+      persist();
+      const msg = committed
+        ? `${formatDateLong(dateKey)} zaten arşivdeydi; sıra yine ilerledi.`
+        : `${formatDateLong(dateKey)} arşive eklendi. Geçmiş sekmesine bakın.`;
+      if (useSimulatedCalendar) {
+        alert(`Test: +1 gün\n\n${msg}\n\nYeni bugün: ${formatDateLong(appTodayKey())}`);
+      }
+    }
+
+    /* Sekmeler */
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        document.querySelector(`[data-panel="${tab.dataset.tab}"]`).classList.add("active");
+      });
+    });
+
+    document.querySelectorAll("[data-open]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const dlg = document.getElementById(btn.dataset.open);
+        dlg.showModal();
+        const inp = dlg.querySelector("input");
+        if (inp) { inp.value = ""; inp.focus(); }
+      });
+    });
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => btn.closest("dialog").close());
+    });
+
+    document.getElementById("saveLocation").addEventListener("click", () => {
+      const name = document.getElementById("inpLocation").value.trim();
+      if (!name) return;
+      state.locations.push({ id: uid(), name });
+      persist();
+      document.getElementById("dlgLocation").close();
+    });
+
+    document.getElementById("savePerson").addEventListener("click", () => {
+      const name = document.getElementById("inpPerson").value.trim();
+      if (!name) return;
+      const id = uid();
+      state.people.push({
+        id,
+        name,
+        groupId: document.getElementById("selPersonGroup").value || null,
+      });
+      state.rotationOrder.push(id);
+      persist();
+      document.getElementById("dlgPerson").close();
+    });
+
+    document.getElementById("saveGroup").addEventListener("click", () => {
+      const name = document.getElementById("inpGroup").value.trim();
+      if (!name) return;
+      state.groups.push({ id: uid(), name });
+      persist();
+      document.getElementById("dlgGroup").close();
+    });
+
+    document.getElementById("btnAdvance").addEventListener("click", () => {
+      advanceDay({ useSimulatedCalendar: false });
+    });
+
+    document.getElementById("btnTestDay").addEventListener("click", () => {
+      advanceDay({ useSimulatedCalendar: true });
+    });
+
+    function resetTestCalendar() {
+      state.testDayOffset = 0;
+      persist();
+    }
+
+    document.getElementById("btnTestReset").addEventListener("click", resetTestCalendar);
+    document.getElementById("btnTestResetBanner").addEventListener("click", resetTestCalendar);
+
+    document.getElementById("rotationBody").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-rot]");
+      if (!btn) return;
+      const i = Number(btn.dataset.i);
+      const j = btn.dataset.rot === "up" ? i - 1 : i + 1;
+      if (j < 0 || j >= state.rotationOrder.length) return;
+      const arr = state.rotationOrder;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      state.schedule = {};
+      persist();
+    });
+
+    document.getElementById("panel-setup").addEventListener("click", (e) => {
+      const loc = e.target.dataset.delLoc;
+      if (loc) {
+        state.locations = state.locations.filter((l) => l.id !== loc);
+        Object.keys(state.schedule).forEach((k) => delete state.schedule[k][loc]);
+        (state.history || []).forEach((h) => delete h.plan[loc]);
+        persist();
+        return;
+      }
+      const person = e.target.dataset.delPerson;
+      if (person) {
+        state.people = state.people.filter((p) => p.id !== person);
+        state.rotationOrder = state.rotationOrder.filter((x) => x !== person);
+        persist();
+        return;
+      }
+      const group = e.target.dataset.delGroup;
+      if (group) {
+        state.groups = state.groups.filter((g) => g.id !== group);
+        state.people.forEach((p) => { if (p.groupId === group) p.groupId = null; });
+        persist();
+      }
+    });
+
+    document.getElementById("btnPrint").addEventListener("click", () => {
+      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("print-show"));
+      document.getElementById("panel-plan").classList.add("print-show");
+      document.getElementById("panel-history").classList.add("print-show");
+      window.print();
+      document.getElementById("panel-plan").classList.add("print-show");
+    });
+
+    document.getElementById("btnCsv").addEventListener("click", () => {
+      const rows = [["Tarih", "Gun", "Konum", "Kisi", "Gecmis_kez", "Durum", "O_gune_kadar"]];
+      const snap = buildCumulativeSnapshots();
+      const keys = new Set([appTodayKey(), appTomorrowKey(), todayKey()]);
+      (state.history || []).forEach((h) => keys.add(h.date));
+
+      [...keys].sort().forEach((key) => {
+        const saved = historyForDate(key);
+        const plan = saved ? saved.plan : getPlanForDateKey(key);
+        state.locations.forEach((loc) => {
+          const pid = plan[loc.id];
+          const person = pid ? personById(pid) : null;
+          const g = person?.groupId ? groupById(person.groupId) : null;
+          const cum = saved && pid ? `${snap[key]?.[`${pid}|${loc.id}`] || ""}. görev` : "";
+          rows.push([
+            key,
+            formatWeekday(key),
+            loc.name,
+            person?.name || "",
+            pid ? assignmentCount(pid, loc.id) : "",
+            saved ? "arsiv" : "plan",
+            cum,
+            g?.name || "",
+          ]);
+        });
+      });
+
+      const csv =
+        "\uFEFF" +
+        rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      a.download = `nobet_${todayKey()}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    render();
+  </script>
+</body>
+</html>
