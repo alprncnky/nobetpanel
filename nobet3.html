@@ -245,60 +245,62 @@
     .bar .note { font-size: 0.8rem; color: var(--muted); flex: 1; min-width: 12rem; }
 
     .filter-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 0.75rem 1.25rem;
+      --filter-control-h: 2.125rem;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(11rem, 1fr));
+      gap: 1rem 1.25rem;
+      align-items: end;
       margin-bottom: 0.75rem;
-      padding: 0.65rem 0.75rem;
+      padding: 0.75rem;
       background: var(--surface);
       border: 1px solid var(--line);
     }
-    .filter-row label {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
+    @media (max-width: 720px) {
+      .filter-row { grid-template-columns: 1fr; }
+    }
+    .filter-field {
+      display: grid;
+      grid-template-rows: auto var(--filter-control-h);
+      gap: 0.35rem;
+      min-width: 0;
+    }
+    .filter-field-label {
       font-size: 0.7rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.03em;
+      line-height: 1.2;
       color: var(--muted);
     }
-    .filter-row select {
+    .filter-control {
+      width: 100%;
+      height: var(--filter-control-h);
+      margin: 0;
       font: inherit;
       font-size: 0.85rem;
-      min-width: 11rem;
-      padding: 0.35rem 0.5rem;
-      border: 1px solid var(--line-dark);
-      border-radius: 4px;
-      text-transform: none;
       font-weight: 400;
       letter-spacing: 0;
+      text-transform: none;
       color: var(--text);
-    }
-    .filter-action {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      justify-content: flex-end;
-    }
-    .filter-action-spacer {
-      font-size: 0.7rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      line-height: 1.2;
-      visibility: hidden;
-      user-select: none;
-      pointer-events: none;
-      white-space: nowrap;
-    }
-    .filter-row .filter-clear {
-      font-size: 0.85rem;
-      padding: 0.35rem 0.65rem;
+      padding: 0 0.55rem;
+      border: 1px solid var(--line-dark);
+      border-radius: 4px;
+      background: var(--surface);
       box-sizing: border-box;
       line-height: 1.2;
-      align-self: stretch;
+    }
+    select.filter-control {
+      appearance: auto;
+      cursor: pointer;
+    }
+    button.filter-control {
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+    }
+    button.filter-control:hover {
+      background: var(--hover);
+      border-color: #94a3b8;
     }
 
     .tag {
@@ -454,21 +456,21 @@
         <span class="note">Kişi veya konuma göre filtreleyin; kayıtlı geçmişteki toplam atamalar.</span>
       </div>
       <div class="filter-row no-print" id="countsFilters">
-        <label>
-          Kişi filtresi
-          <select id="filterCountPerson">
+        <label class="filter-field">
+          <span class="filter-field-label">Kişi filtresi</span>
+          <select class="filter-control" id="filterCountPerson">
             <option value="">— Tüm kişiler —</option>
           </select>
         </label>
-        <label>
-          Konum filtresi
-          <select id="filterCountLocation">
+        <label class="filter-field">
+          <span class="filter-field-label">Konum filtresi</span>
+          <select class="filter-control" id="filterCountLocation">
             <option value="">— Tüm konumlar —</option>
           </select>
         </label>
-        <div class="filter-action">
-          <span class="filter-action-spacer" aria-hidden="true">Konum filtresi</span>
-          <button type="button" class="filter-clear" id="btnCountsFilterClear">Filtreleri temizle</button>
+        <div class="filter-field">
+          <span class="filter-field-label">İşlem</span>
+          <button type="button" class="filter-control" id="btnCountsFilterClear">Filtreleri temizle</button>
         </div>
       </div>
       <table class="data" id="tableCounts">
