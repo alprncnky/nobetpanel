@@ -94,17 +94,6 @@
     }
     button.test:hover { background: #fef3c7; }
 
-    .sim-banner {
-      display: none;
-      padding: 0.5rem 1rem;
-      font-size: 0.8rem;
-      background: #fffbeb;
-      border-bottom: 1px solid #fcd34d;
-      color: #92400e;
-    }
-    .sim-banner.visible { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; justify-content: space-between; }
-    .sim-banner strong { font-weight: 600; }
-
     .tabs {
       display: flex;
       gap: 0;
@@ -401,6 +390,35 @@
       font-weight: 600;
     }
     .settings-danger:hover { background: #fee2e2; }
+    .settings-section-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 1rem 0 0.35rem;
+    }
+    .settings-test-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .settings-test-actions button { flex: 1; min-width: 8rem; }
+    #settingsTestStatus {
+      margin: 0;
+      padding: 0.5rem 0.6rem;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      color: #92400e;
+    }
+    #settingsTestStatus.is-idle {
+      background: #f9fafb;
+      border-color: var(--line);
+      color: var(--muted);
+    }
     dialog h2 { font-size: 0.95rem; margin-bottom: 0.75rem; }
     label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
     input, select {
@@ -451,18 +469,11 @@
           <button type="button" data-open="dlgGroup">+ Grup</button>
           <button type="button" data-open="dlgPerson">+ Kişi</button>
           <button type="button" class="save-pending" id="btnAdvance">● Bugünü kaydet</button>
-          <button type="button" class="test" id="btnTestDay" title="Bugünü arşive yaz, takvimi 1 gün ileri al">Test: +1 gün</button>
-          <button type="button" class="test" id="btnTestReset" title="Simüle tarihi gerçek bugüne döndür">Test sıfırla</button>
           <button type="button" id="btnCsv">Excel İndir</button>
           <button type="button" id="btnPrint">Yazdır</button>
         </div>
       </div>
     </header>
-
-    <div class="sim-banner no-print" id="simBanner">
-      <span id="simBannerText"></span>
-      <button type="button" class="test" id="btnTestResetBanner">Tarihi sıfırla</button>
-    </div>
 
     <nav class="tabs no-print" role="tablist">
       <button type="button" class="tab active" data-tab="plan">Plan</button>
@@ -638,7 +649,15 @@
 
   <dialog id="dlgSettings" class="settings-dialog">
     <h2>Ayarlar</h2>
-    <p class="hint" style="margin-bottom:0">Konumlar, kişiler, gruplar, geçmiş, izin ve plan verileri tarayıcıda saklanır.</p>
+    <p class="hint" style="margin-bottom:0">Veriler tarayıcıda saklanır. Açılışta geçmiş, izin ve plan kayıtlarında <strong>son 3 ay</strong> tutulur; daha eski günler otomatik silinir.</p>
+
+    <p class="settings-section-title">Test modu</p>
+    <p class="hint is-idle" id="settingsTestStatus">Test modu kapalı.</p>
+    <div class="settings-test-actions">
+      <button type="button" class="test" id="btnTestDay" title="Bugünü arşive yaz, takvimi 1 gün ileri al">Test: +1 gün</button>
+      <button type="button" class="test" id="btnTestReset" title="Simüle tarihi gerçek bugüne döndür">Test sıfırla</button>
+    </div>
+
     <button type="button" class="settings-danger" id="btnResetData">Verileri sıfırla</button>
     <div class="dialog-foot">
       <button type="button" data-close="dlgSettings">Kapat</button>
@@ -665,6 +684,8 @@
       annual: "Yıllık İzin",
       other: "Diğer",
     };
+
+    const RETENTION_MONTHS = 3;
 
     const uid = () => crypto.randomUUID?.() || Date.now() + "-" + Math.random().toString(16).slice(2);
 
@@ -744,14 +765,56 @@
       return `${escapeHtml(person.name)} <span class="tag leave" title="${escapeAttr(typeName)}">İzin</span>`;
     }
 
+    /** Son N ay sınırı (YYYY-MM-DD); bu tarih ve sonrası kalır */
+    function retentionCutoffKey() {
+      const d = new Date();
+      d.setMonth(d.getMonth() - RETENTION_MONTHS);
+      return fmtKey(d);
+    }
+
+    /** Geçmiş, izin ve tarihli plan kayıtlarında 3 aydan eski veriyi siler */
+    function pruneOldData(data) {
+      const cutoff = retentionCutoffKey();
+      const removed = { history: 0, leaves: 0, schedule: 0 };
+
+      const prevHistory = data.history || [];
+      data.history = prevHistory.filter((h) => h.date >= cutoff);
+      removed.history = prevHistory.length - data.history.length;
+
+      const prevLeaves = data.leaves || [];
+      data.leaves = prevLeaves.filter((lv) => lv.date >= cutoff);
+      removed.leaves = prevLeaves.length - data.leaves.length;
+
+      if (data.schedule && typeof data.schedule === "object") {
+        for (const dateKey of Object.keys(data.schedule)) {
+          if (dateKey < cutoff) {
+            delete data.schedule[dateKey];
+            removed.schedule++;
+          }
+        }
+      }
+
+      const changed = removed.history + removed.leaves + removed.schedule > 0;
+      return { data, changed, removed, cutoff };
+    }
+
     function load() {
+      let data = defaultState();
       for (const key of [STORAGE_V3, STORAGE_V2]) {
         try {
           const raw = localStorage.getItem(key);
-          if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+          if (raw) {
+            data = { ...defaultState(), ...JSON.parse(raw) };
+            break;
+          }
         } catch { /* */ }
       }
-      return defaultState();
+
+      const { data: pruned, changed } = pruneOldData(data);
+      if (changed) {
+        localStorage.setItem(STORAGE_V3, JSON.stringify(pruned));
+      }
+      return pruned;
     }
 
     let state = load();
@@ -1201,7 +1264,6 @@
       renderLeaveList();
       renderSetup();
       fillGroupSelect();
-      renderSimBanner();
       updateSaveButton();
     }
 
@@ -1226,18 +1288,20 @@
       }
     }
 
-    function renderSimBanner() {
-      const banner = document.getElementById("simBanner");
+    function updateSettingsTestStatus() {
+      const el = document.getElementById("settingsTestStatus");
+      if (!el) return;
       const offset = state.testDayOffset || 0;
       if (!offset) {
-        banner.classList.remove("visible");
+        el.classList.add("is-idle");
+        el.textContent = "Test modu kapalı. Plan ve izinler gerçek takvime göre gösterilir.";
         return;
       }
-      banner.classList.add("visible");
-      document.getElementById("simBannerText").innerHTML =
-        `<strong>Test modu</strong> — Ekrandaki bugün: ${escapeHtml(formatDateLong(appTodayKey()))}. ` +
-        `Gerçek takvim: ${escapeHtml(formatDateLong(todayKey()))}. ` +
-        `Simülasyon: +${offset} gün`;
+      el.classList.remove("is-idle");
+      el.innerHTML =
+        `<strong>Test modu (+${offset} gün)</strong><br>` +
+        `Ekrandaki bugün: ${escapeHtml(formatDateLong(appTodayKey()))}<br>` +
+        `Gerçek takvim: ${escapeHtml(formatDateLong(todayKey()))}`;
     }
 
     function advanceDay({ useSimulatedCalendar }) {
@@ -1256,6 +1320,7 @@
       }
       persist();
       if (useSimulatedCalendar) {
+        updateSettingsTestStatus();
         const msg = wasSaved
           ? `${formatDateLong(dateKey)} zaten arşivdeydi; sıra ilerledi.`
           : `${formatDateLong(dateKey)} arşive eklendi.`;
@@ -1329,6 +1394,7 @@
     });
 
     document.getElementById("btnSettings").addEventListener("click", () => {
+      updateSettingsTestStatus();
       document.getElementById("dlgSettings").showModal();
     });
 
@@ -1391,10 +1457,10 @@
     function resetTestCalendar() {
       state.testDayOffset = 0;
       persist();
+      updateSettingsTestStatus();
     }
 
     document.getElementById("btnTestReset").addEventListener("click", resetTestCalendar);
-    document.getElementById("btnTestResetBanner").addEventListener("click", resetTestCalendar);
 
     document.getElementById("rotationBody").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-rot]");
