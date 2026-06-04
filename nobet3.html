@@ -498,9 +498,6 @@
 
     <!-- PLAN -->
     <section class="panel active print-show" id="panel-plan" data-panel="plan">
-      <div class="bar no-print">
-        <span class="note">Her satır: konum → kişi. <strong>Bugünü kaydet</strong> ile bugün arşive yazılır (turuncu = henüz kayıtlı değil).</span>
-      </div>
       <div id="planTables"></div>
     </section>
 
@@ -824,6 +821,7 @@
       }
 
       const { data: pruned, changed } = pruneOldData(data);
+      pruned.dayIndex = 0;
       if (changed) {
         localStorage.setItem(STORAGE_V3, JSON.stringify(pruned));
       }
@@ -884,13 +882,24 @@
       return Math.round((parseKey(key) - parseKey(anchor)) / 86400000);
     }
 
-    function getPlanForDateKey(key) {
-      if (state.schedule[key]) return { ...state.schedule[key] };
-      return buildPlanForDayIndex(state.dayIndex + daysFromAnchor(key));
-    }
-
     function historyForDate(key) {
       return (state.history || []).find((h) => h.date === key);
+    }
+
+    function computePlanForDateKey(key) {
+      return buildPlanForDayIndex(daysFromAnchor(key));
+    }
+
+    function getPlanForDateKey(key) {
+      const archived = historyForDate(key);
+      if (archived) return { ...archived.plan };
+      if (state.schedule[key]) return { ...state.schedule[key] };
+      return computePlanForDateKey(key);
+    }
+
+    function lockScheduleDay(key, plan) {
+      if (!state.schedule) state.schedule = {};
+      state.schedule[key] = { ...plan };
     }
 
     function assignmentCount(personId, locationId) {
@@ -1317,17 +1326,25 @@
         `Gerçek takvim: ${escapeHtml(formatDateLong(todayKey()))}`;
     }
 
-    function advanceDay({ useSimulatedCalendar }) {
+    function saveTodayIfNeeded() {
       if (!state.locations.length || !state.rotationOrder.length) {
-        alert("Önce konum ve kişi ekleyin.");
-        return;
+        alert("Önce konum ve en az bir kişi ekleyin.");
+        return false;
       }
       const dateKey = appTodayKey();
-      if (!useSimulatedCalendar && historyForDate(dateKey)) return;
+      if (historyForDate(dateKey)) return true;
 
-      const wasSaved = !!historyForDate(dateKey);
+      const tomorrowKey = appTomorrowKey();
+      lockScheduleDay(tomorrowKey, getPlanForDateKey(tomorrowKey));
       commitDay(dateKey);
-      state.dayIndex += 1;
+      return true;
+    }
+
+    function advanceDay({ useSimulatedCalendar }) {
+      const dateKey = appTodayKey();
+      const wasSaved = !!historyForDate(dateKey);
+      if (!saveTodayIfNeeded()) return;
+
       if (useSimulatedCalendar) {
         state.testDayOffset = (state.testDayOffset || 0) + 1;
       }
@@ -1335,10 +1352,66 @@
       if (useSimulatedCalendar) {
         updateSettingsTestStatus();
         const msg = wasSaved
-          ? `${formatDateLong(dateKey)} zaten arşivdeydi; sıra ilerledi.`
-          : `${formatDateLong(dateKey)} arşive eklendi.`;
+          ? `${formatDateLong(dateKey)} zaten arşivdeydi.`
+          : `${formatDateLong(dateKey)} arşive eklendi. Yarının planı kilitlendi.`;
         alert(`Test: +1 gün\n\n${msg}\n\nYeni bugün: ${formatDateLong(appTodayKey())}`);
       }
+    }
+
+    function downloadTodayCsv() {
+      const key = appTodayKey();
+      const plan = getPlanForDateKey(key);
+      const dayLabel = `${formatDateLong(key)} (${formatWeekday(key)})`;
+      const rows = [["Tarih", "Gun", "Konum", "Kisi", "Grup", "Gecmis_kez"]];
+
+      state.locations.forEach((loc) => {
+        const pid = plan[loc.id];
+        const person = pid ? personById(pid) : null;
+        const g = person?.groupId ? groupById(person.groupId) : null;
+        rows.push([
+          key,
+          dayLabel,
+          loc.name,
+          person?.name || "",
+          g?.name || "",
+          pid ? assignmentCount(pid, loc.id) : "",
+        ]);
+      });
+
+      rows.push([]);
+      rows.push(["Bugun izinli kisiler"]);
+      rows.push(["Tarih", "Gun", "Kisi", "Izin_tipi"]);
+
+      const todayLeaves = (state.leaves || [])
+        .filter((lv) => lv.date === key)
+        .sort((a, b) => {
+          const na = personById(a.personId)?.name || "";
+          const nb = personById(b.personId)?.name || "";
+          return na.localeCompare(nb, "tr");
+        });
+
+      if (todayLeaves.length) {
+        todayLeaves.forEach((lv) => {
+          const person = personById(lv.personId);
+          rows.push([
+            key,
+            dayLabel,
+            person?.name || "(silinmis)",
+            leaveTypeLabel(lv.type),
+          ]);
+        });
+      } else {
+        rows.push([key, dayLabel, "—", "Bugun izin kaydi yok"]);
+      }
+
+      const csv =
+        "\uFEFF" +
+        rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      a.download = `nobet_${key}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
     }
 
     document.getElementById("filterCountPerson").addEventListener("change", renderCountsTable);
@@ -1535,59 +1608,9 @@
     });
 
     document.getElementById("btnCsv").addEventListener("click", () => {
-      const key = appTodayKey();
-      const plan = getPlanForDateKey(key);
-      const dayLabel = `${formatDateLong(key)} (${formatWeekday(key)})`;
-      const rows = [["Tarih", "Gun", "Konum", "Kisi", "Grup", "Gecmis_kez"]];
-
-      state.locations.forEach((loc) => {
-        const pid = plan[loc.id];
-        const person = pid ? personById(pid) : null;
-        const g = person?.groupId ? groupById(person.groupId) : null;
-        rows.push([
-          key,
-          dayLabel,
-          loc.name,
-          person?.name || "",
-          g?.name || "",
-          pid ? assignmentCount(pid, loc.id) : "",
-        ]);
-      });
-
-      rows.push([]);
-      rows.push(["Bugun izinli kisiler"]);
-      rows.push(["Tarih", "Gun", "Kisi", "Izin_tipi"]);
-
-      const todayLeaves = (state.leaves || [])
-        .filter((lv) => lv.date === key)
-        .sort((a, b) => {
-          const na = personById(a.personId)?.name || "";
-          const nb = personById(b.personId)?.name || "";
-          return na.localeCompare(nb, "tr");
-        });
-
-      if (todayLeaves.length) {
-        todayLeaves.forEach((lv) => {
-          const person = personById(lv.personId);
-          rows.push([
-            key,
-            dayLabel,
-            person?.name || "(silinmis)",
-            leaveTypeLabel(lv.type),
-          ]);
-        });
-      } else {
-        rows.push([key, dayLabel, "—", "Bugun izin kaydi yok"]);
-      }
-
-      const csv =
-        "\uFEFF" +
-        rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-      a.download = `nobet_${key}.csv`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      if (!saveTodayIfNeeded()) return;
+      persist();
+      downloadTodayCsv();
     });
 
     render();
