@@ -205,6 +205,30 @@
     }
     table.data td.num strong { color: var(--text); }
 
+    /* Plan: bugün ve yarın aynı kolon genişliği */
+    #planTables table.plan-table {
+      table-layout: fixed;
+    }
+    #planTables table.plan-table .col-loc { width: 28%; }
+    #planTables table.plan-table .col-person { width: 52%; }
+    #planTables table.plan-table .col-past { width: 20%; }
+    #planTables table.plan-table th.num,
+    #planTables table.plan-table td.num {
+      width: 20%;
+    }
+    #planTables table.plan-table th,
+    #planTables table.plan-table td {
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #planTables table.plan-table td:nth-child(2) {
+      white-space: nowrap;
+    }
+    #planTables table.plan-table .tag.leave {
+      white-space: nowrap;
+    }
+
     table.data td.actions { width: 4.5rem; text-align: right; white-space: nowrap; }
 
     table.data .cell-input {
@@ -258,6 +282,12 @@
     @media (max-width: 720px) {
       .filter-row { grid-template-columns: 1fr; }
     }
+    .filter-row.leave-form-row {
+      grid-template-columns: repeat(4, minmax(10rem, 1fr));
+    }
+    @media (max-width: 900px) {
+      .filter-row.leave-form-row { grid-template-columns: repeat(2, minmax(10rem, 1fr)); }
+    }
     .filter-field {
       display: grid;
       grid-template-rows: auto var(--filter-control-h);
@@ -302,6 +332,16 @@
       background: var(--hover);
       border-color: #94a3b8;
     }
+    button.filter-control.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.filter-control.primary:hover {
+      background: #1e40af;
+      border-color: #1e40af;
+    }
 
     .tag {
       display: inline-block;
@@ -314,6 +354,14 @@
     }
     .tag.plan { background: #f3f4f6; color: var(--muted); }
     .tag.archive { background: #ecfdf5; color: var(--today); }
+    .tag.leave {
+      margin-left: 0.35rem;
+      vertical-align: baseline;
+      font-size: 0.65rem;
+      background: #f3e8ff;
+      color: #7e22ce;
+      border: 1px solid #d8b4fe;
+    }
 
     .btn-settings {
       position: fixed;
@@ -420,6 +468,7 @@
       <button type="button" class="tab active" data-tab="plan">Plan</button>
       <button type="button" class="tab" data-tab="history">Geçmiş</button>
       <button type="button" class="tab" data-tab="counts">Sayılar</button>
+      <button type="button" class="tab" data-tab="leave">İzin</button>
       <button type="button" class="tab" data-tab="setup">Tanımlar & sıra</button>
     </nav>
 
@@ -485,6 +534,48 @@
       </table>
     </section>
 
+    <!-- İZİN -->
+    <section class="panel" id="panel-leave" data-panel="leave">
+      <div class="bar no-print">
+        <span class="note">Bugün veya yarın için tek günlük izin girin. Aynı kişi ve günde yeni kayıt öncekini günceller.</span>
+      </div>
+      <div class="filter-row leave-form-row no-print" id="leaveForm">
+        <label class="filter-field">
+          <span class="filter-field-label">Gün</span>
+          <select class="filter-control" id="leaveDay"></select>
+        </label>
+        <label class="filter-field">
+          <span class="filter-field-label">Kişi</span>
+          <select class="filter-control" id="leavePerson">
+            <option value="">— Kişi seçin —</option>
+          </select>
+        </label>
+        <label class="filter-field">
+          <span class="filter-field-label">İzin tipi</span>
+          <select class="filter-control" id="leaveType">
+            <option value="sick">Hastalık İzin</option>
+            <option value="annual">Yıllık İzin</option>
+            <option value="other">Diğer</option>
+          </select>
+        </label>
+        <div class="filter-field">
+          <span class="filter-field-label">İşlem</span>
+          <button type="button" class="filter-control primary" id="btnAddLeave">İzin ekle</button>
+        </div>
+      </div>
+      <table class="data" id="tableLeaves">
+        <thead>
+          <tr>
+            <th>Kişi</th>
+            <th>İzin tipi</th>
+            <th>Tarih</th>
+            <th class="actions no-print"></th>
+          </tr>
+        </thead>
+        <tbody id="leaveBody"></tbody>
+      </table>
+    </section>
+
     <!-- TANIMLAR -->
     <section class="panel" id="panel-setup" data-panel="setup">
       <div class="bar no-print">
@@ -547,7 +638,7 @@
 
   <dialog id="dlgSettings" class="settings-dialog">
     <h2>Ayarlar</h2>
-    <p class="hint" style="margin-bottom:0">Konumlar, kişiler, gruplar, geçmiş ve plan verileri tarayıcıda saklanır.</p>
+    <p class="hint" style="margin-bottom:0">Konumlar, kişiler, gruplar, geçmiş, izin ve plan verileri tarayıcıda saklanır.</p>
     <button type="button" class="settings-danger" id="btnResetData">Verileri sıfırla</button>
     <div class="dialog-foot">
       <button type="button" data-close="dlgSettings">Kapat</button>
@@ -568,6 +659,12 @@
   <script>
     const STORAGE_V3 = "siranobet_v3";
     const STORAGE_V2 = "siranobet_v2";
+
+    const LEAVE_TYPES = {
+      sick: "Hastalık İzin",
+      annual: "Yıllık İzin",
+      other: "Diğer",
+    };
 
     const uid = () => crypto.randomUUID?.() || Date.now() + "-" + Math.random().toString(16).slice(2);
 
@@ -623,7 +720,28 @@
         dayIndex: 0,
         history: [],
         testDayOffset: 0,
+        leaves: [],
       };
+    }
+
+    function leaveTypeLabel(type) {
+      return LEAVE_TYPES[type] || type || "—";
+    }
+
+    function leaveDateKeyFromChoice(choice) {
+      return choice === "tomorrow" ? appTomorrowKey() : appTodayKey();
+    }
+
+    function leaveForPersonOnDate(personId, dateKey) {
+      return (state.leaves || []).find((lv) => lv.personId === personId && lv.date === dateKey);
+    }
+
+    function renderPersonCell(person, dateKey) {
+      if (!person) return "<span style='color:var(--muted)'>—</span>";
+      const leave = leaveForPersonOnDate(person.id, dateKey);
+      if (!leave) return escapeHtml(person.name);
+      const typeName = leaveTypeLabel(leave.type);
+      return `${escapeHtml(person.name)} <span class="tag leave" title="${escapeAttr(typeName)}">İzin</span>`;
     }
 
     function load() {
@@ -760,7 +878,7 @@
                   : "—";
               return `<tr>
                 <td>${escapeHtml(loc.name)}</td>
-                <td>${person ? escapeHtml(person.name) : "<span style='color:var(--muted)'>—</span>"}</td>
+                <td>${renderPersonCell(person, key)}</td>
                 <td class="num">${pastCell}</td>
               </tr>`;
             })
@@ -773,7 +891,12 @@
                 <span class="meta"> — ${escapeHtml(formatDateLong(key))}, ${escapeHtml(formatWeekday(key))}</span>
                 ${archived ? ' <span class="tag archive">arşiv</span>' : ' <span class="tag plan">plan</span>'}
               </div>
-              <table class="data">
+              <table class="data plan-table">
+                <colgroup>
+                  <col class="col-loc" />
+                  <col class="col-person" />
+                  <col class="col-past" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>Konum</th>
@@ -848,6 +971,59 @@
 
       personSel.value = state.people.some((p) => p.id === personVal) ? personVal : "";
       locSel.value = state.locations.some((l) => l.id === locVal) ? locVal : "";
+    }
+
+    function fillLeaveForm() {
+      const daySel = document.getElementById("leaveDay");
+      const t = appTodayKey();
+      const y = appTomorrowKey();
+      daySel.innerHTML = `
+        <option value="today">Bugün — ${escapeHtml(formatDateLong(t))}</option>
+        <option value="tomorrow">Yarın — ${escapeHtml(formatDateLong(y))}</option>
+      `;
+
+      const personSel = document.getElementById("leavePerson");
+      const prev = personSel.value;
+      personSel.innerHTML = '<option value="">— Kişi seçin —</option>';
+      state.people.forEach((p) => {
+        const o = document.createElement("option");
+        o.value = p.id;
+        o.textContent = p.name;
+        personSel.appendChild(o);
+      });
+      if (state.people.some((p) => p.id === prev)) personSel.value = prev;
+    }
+
+    function renderLeaveList() {
+      const body = document.getElementById("leaveBody");
+      const leaves = [...(state.leaves || [])].sort((a, b) => {
+        const d = b.date.localeCompare(a.date);
+        if (d !== 0) return d;
+        const pa = personById(a.personId)?.name || "";
+        const pb = personById(b.personId)?.name || "";
+        return pa.localeCompare(pb, "tr");
+      });
+
+      if (!leaves.length) {
+        body.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Henüz izin kaydı yok.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = leaves
+        .map((lv) => {
+          const person = personById(lv.personId);
+          const dayLabel = `${formatDateLong(lv.date)} (${formatWeekday(lv.date)})`;
+          const isToday = lv.date === appTodayKey();
+          const isTomorrow = lv.date === appTomorrowKey();
+          const tag = isToday ? ' <span class="tag archive">bugün</span>' : isTomorrow ? ' <span class="tag plan">yarın</span>' : "";
+          return `<tr>
+            <td>${escapeHtml(person?.name || "(silinmiş kişi)")}</td>
+            <td>${escapeHtml(leaveTypeLabel(lv.type))}</td>
+            <td>${escapeHtml(dayLabel)}${tag}</td>
+            <td class="actions no-print"><button type="button" class="danger icon" data-del-leave="${lv.id}">×</button></td>
+          </tr>`;
+        })
+        .join("");
     }
 
     function renderCountsTable() {
@@ -1021,6 +1197,8 @@
       renderHistoryTable();
       fillCountsFilters();
       renderCountsTable();
+      fillLeaveForm();
+      renderLeaveList();
       renderSetup();
       fillGroupSelect();
       renderSimBanner();
@@ -1093,6 +1271,37 @@
       renderCountsTable();
     });
 
+    document.getElementById("btnAddLeave").addEventListener("click", () => {
+      const personId = document.getElementById("leavePerson").value;
+      const type = document.getElementById("leaveType").value;
+      const date = leaveDateKeyFromChoice(document.getElementById("leaveDay").value);
+
+      if (!state.people.length) {
+        alert("Önce kişi ekleyin.");
+        return;
+      }
+      if (!personId) {
+        alert("Kişi seçin.");
+        return;
+      }
+
+      if (!state.leaves) state.leaves = [];
+      const existing = state.leaves.find((lv) => lv.personId === personId && lv.date === date);
+      if (existing) {
+        existing.type = type;
+      } else {
+        state.leaves.push({ id: uid(), personId, date, type });
+      }
+      persist();
+    });
+
+    document.getElementById("panel-leave").addEventListener("click", (e) => {
+      const id = e.target.dataset.delLeave;
+      if (!id) return;
+      state.leaves = (state.leaves || []).filter((lv) => lv.id !== id);
+      persist();
+    });
+
     /* Sekmeler */
     document.querySelectorAll(".tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -1128,7 +1337,8 @@
         "Tüm veriler silinecek:\n\n" +
         "• Konumlar, kişiler, gruplar\n" +
         "• Nöbet sırası ve plan\n" +
-        "• Geçmiş kayıtlar ve sayılar\n\n" +
+        "• Geçmiş kayıtlar ve sayılar\n" +
+        "• İzin kayıtları\n\n" +
         "Emin misiniz?";
       if (!confirm(msg)) return;
       if (!confirm("Son uyarı: Bu işlem geri alınamaz. Verileri sıfırlamak istiyor musunuz?")) return;
@@ -1223,9 +1433,10 @@
       }
       const person = e.target.dataset.delPerson;
       if (person) {
-        state.people = state.people.filter((p) => p.id !== person);
-        state.rotationOrder = state.rotationOrder.filter((x) => x !== person);
-        persist();
+      state.people = state.people.filter((p) => p.id !== person);
+      state.rotationOrder = state.rotationOrder.filter((x) => x !== person);
+      state.leaves = (state.leaves || []).filter((lv) => lv.personId !== person);
+      persist();
         return;
       }
       const group = e.target.dataset.delGroup;
@@ -1247,6 +1458,7 @@
     document.getElementById("btnCsv").addEventListener("click", () => {
       const key = appTodayKey();
       const plan = getPlanForDateKey(key);
+      const dayLabel = `${formatDateLong(key)} (${formatWeekday(key)})`;
       const rows = [["Tarih", "Gun", "Konum", "Kisi", "Grup", "Gecmis_kez"]];
 
       state.locations.forEach((loc) => {
@@ -1255,13 +1467,39 @@
         const g = person?.groupId ? groupById(person.groupId) : null;
         rows.push([
           key,
-          `${formatDateLong(key)} (${formatWeekday(key)})`,
+          dayLabel,
           loc.name,
           person?.name || "",
           g?.name || "",
           pid ? assignmentCount(pid, loc.id) : "",
         ]);
       });
+
+      rows.push([]);
+      rows.push(["Bugun izinli kisiler"]);
+      rows.push(["Tarih", "Gun", "Kisi", "Izin_tipi"]);
+
+      const todayLeaves = (state.leaves || [])
+        .filter((lv) => lv.date === key)
+        .sort((a, b) => {
+          const na = personById(a.personId)?.name || "";
+          const nb = personById(b.personId)?.name || "";
+          return na.localeCompare(nb, "tr");
+        });
+
+      if (todayLeaves.length) {
+        todayLeaves.forEach((lv) => {
+          const person = personById(lv.personId);
+          rows.push([
+            key,
+            dayLabel,
+            person?.name || "(silinmis)",
+            leaveTypeLabel(lv.type),
+          ]);
+        });
+      } else {
+        rows.push([key, dayLabel, "—", "Bugun izin kaydi yok"]);
+      }
 
       const csv =
         "\uFEFF" +
