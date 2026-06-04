@@ -207,6 +207,24 @@
 
     table.data td.actions { width: 4.5rem; text-align: right; white-space: nowrap; }
 
+    table.data .cell-input {
+      width: 100%;
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 0.3rem 0.45rem;
+      border: 1px solid var(--line-dark);
+      border-radius: 4px;
+      background: var(--surface);
+    }
+    table.data .cell-input:focus {
+      border-color: var(--accent);
+      outline: 2px solid var(--accent-bg);
+    }
+    table.data td.readonly-members {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
     .empty {
       padding: 1.5rem 0.75rem;
       color: var(--muted);
@@ -238,14 +256,44 @@
     .tag.plan { background: #f3f4f6; color: var(--muted); }
     .tag.archive { background: #ecfdf5; color: var(--today); }
 
+    .btn-settings {
+      position: fixed;
+      top: 0.65rem;
+      right: 0.65rem;
+      z-index: 30;
+      width: 2.35rem;
+      height: 2.35rem;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: var(--surface);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+    .btn-settings:hover { background: var(--hover); }
+    .btn-settings svg { display: block; }
+
     dialog {
       border: 1px solid var(--line-dark);
       border-radius: 6px;
       padding: 1rem;
       max-width: 360px;
       width: calc(100% - 2rem);
+      margin: auto;
     }
     dialog::backdrop { background: rgba(0,0,0,0.35); }
+    dialog.settings-dialog { max-width: 400px; padding: 1.25rem; }
+    .settings-danger {
+      width: 100%;
+      margin-top: 0.75rem;
+      padding: 0.55rem 0.75rem;
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #b91c1c;
+      font-weight: 600;
+    }
+    .settings-danger:hover { background: #fee2e2; }
     dialog h2 { font-size: 0.95rem; margin-bottom: 0.75rem; }
     label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
     input, select {
@@ -277,6 +325,13 @@
   </style>
 </head>
 <body>
+  <button type="button" class="btn-settings no-print" id="btnSettings" title="Ayarlar" aria-label="Ayarlar">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  </button>
+
   <div class="app">
     <header class="top no-print">
       <div class="top-row">
@@ -291,7 +346,7 @@
           <button type="button" class="save-pending" id="btnAdvance">● Bugünü kaydet</button>
           <button type="button" class="test" id="btnTestDay" title="Bugünü arşive yaz, takvimi 1 gün ileri al">Test: +1 gün</button>
           <button type="button" class="test" id="btnTestReset" title="Simüle tarihi gerçek bugüne döndür">Test sıfırla</button>
-          <button type="button" id="btnCsv">CSV</button>
+          <button type="button" id="btnCsv">Excel İndir</button>
           <button type="button" id="btnPrint">Yazdır</button>
         </div>
       </div>
@@ -355,6 +410,9 @@
 
     <!-- TANIMLAR -->
     <section class="panel" id="panel-setup" data-panel="setup">
+      <div class="bar no-print">
+        <span class="note">Alanları doğrudan düzenleyin; grup ataması listeden değişir. Silmek için × kullanın.</span>
+      </div>
       <p class="section-title">Nöbet sırası</p>
       <table class="data">
         <thead>
@@ -407,6 +465,15 @@
     <div class="dialog-foot">
       <button type="button" data-close>İptal</button>
       <button type="button" class="primary" id="savePerson">Ekle</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgSettings" class="settings-dialog">
+    <h2>Ayarlar</h2>
+    <p class="hint" style="margin-bottom:0">Konumlar, kişiler, gruplar, geçmiş ve plan verileri tarayıcıda saklanır.</p>
+    <button type="button" class="settings-danger" id="btnResetData">Verileri sıfırla</button>
+    <div class="dialog-foot">
+      <button type="button" data-close="dlgSettings">Kapat</button>
     </div>
   </dialog>
 
@@ -507,6 +574,19 @@
       const d = document.createElement("div");
       d.textContent = s;
       return d.innerHTML;
+    }
+
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/"/g, "&quot;");
+    }
+
+    function groupSelectHtml(selectedId) {
+      let html = '<option value="">— Yok —</option>';
+      state.groups.forEach((g) => {
+        const sel = g.id === selectedId ? " selected" : "";
+        html += `<option value="${escapeAttr(g.id)}"${sel}>${escapeHtml(g.name)}</option>`;
+      });
+      return html;
     }
 
     function syncRotationOrder() {
@@ -702,11 +782,10 @@
           .map((id, i) => {
             const p = personById(id);
             if (!p) return "";
-            const g = p.groupId ? groupById(p.groupId) : null;
             return `<tr>
               <td class="order-num">${i + 1}</td>
-              <td>${escapeHtml(p.name)}</td>
-              <td>${g ? escapeHtml(g.name) : "—"}</td>
+              <td><input type="text" class="cell-input" data-edit-person-name="${p.id}" value="${escapeAttr(p.name)}" /></td>
+              <td><select class="cell-input" data-edit-person-group="${p.id}">${groupSelectHtml(p.groupId)}</select></td>
               <td class="actions">
                 <button type="button" class="icon" data-rot="up" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button>
                 <button type="button" class="icon" data-rot="down" data-i="${i}" ${i === state.rotationOrder.length - 1 ? "disabled" : ""}>↓</button>
@@ -720,7 +799,7 @@
         state.locations
           .map(
             (l) => `<tr>
-              <td>${escapeHtml(l.name)}</td>
+              <td><input type="text" class="cell-input" data-edit-loc="${l.id}" value="${escapeAttr(l.name)}" /></td>
               <td class="actions"><button type="button" class="danger icon" data-del-loc="${l.id}">×</button></td>
             </tr>`
           )
@@ -729,10 +808,9 @@
       document.getElementById("peopleBody").innerHTML =
         state.people
           .map((p) => {
-            const g = p.groupId ? groupById(p.groupId) : null;
             return `<tr>
-              <td>${escapeHtml(p.name)}</td>
-              <td>${g ? escapeHtml(g.name) : "—"}</td>
+              <td><input type="text" class="cell-input" data-edit-person-name="${p.id}" value="${escapeAttr(p.name)}" /></td>
+              <td><select class="cell-input" data-edit-person-group="${p.id}">${groupSelectHtml(p.groupId)}</select></td>
               <td class="actions"><button type="button" class="danger icon" data-del-person="${p.id}">×</button></td>
             </tr>`;
           })
@@ -746,12 +824,55 @@
               .map((p) => p.name)
               .join(", ");
             return `<tr>
-              <td>${escapeHtml(g.name)}</td>
-              <td style="color:var(--muted);font-size:0.85rem">${members ? escapeHtml(members) : "—"}</td>
+              <td><input type="text" class="cell-input" data-edit-group="${g.id}" value="${escapeAttr(g.name)}" /></td>
+              <td class="readonly-members">${members ? escapeHtml(members) : "—"}</td>
               <td class="actions"><button type="button" class="danger icon" data-del-group="${g.id}">×</button></td>
             </tr>`;
           })
           .join("") || `<tr><td colspan="3" style="color:var(--muted)">—</td></tr>`;
+    }
+
+    function applySetupEdits(target) {
+      const locId = target.dataset.editLoc;
+      if (locId) {
+        const loc = locationById(locId);
+        if (!loc) return;
+        const v = target.value.trim();
+        if (v) loc.name = v;
+        target.value = loc.name;
+        persist();
+        return;
+      }
+
+      const groupId = target.dataset.editGroup;
+      if (groupId) {
+        const g = groupById(groupId);
+        if (!g) return;
+        const v = target.value.trim();
+        if (v) g.name = v;
+        target.value = g.name;
+        persist();
+        return;
+      }
+
+      const personId = target.dataset.editPersonName;
+      if (personId) {
+        const p = personById(personId);
+        if (!p) return;
+        const v = target.value.trim();
+        if (v) p.name = v;
+        target.value = p.name;
+        persist();
+        return;
+      }
+
+      const personGroupId = target.dataset.editPersonGroup;
+      if (personGroupId) {
+        const p = personById(personGroupId);
+        if (!p) return;
+        p.groupId = target.value || null;
+        persist();
+      }
     }
 
     function fillGroupSelect() {
@@ -857,7 +978,32 @@
       });
     });
     document.querySelectorAll("[data-close]").forEach((btn) => {
-      btn.addEventListener("click", () => btn.closest("dialog").close());
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.close;
+        const dlg = id ? document.getElementById(id) : btn.closest("dialog");
+        dlg?.close();
+      });
+    });
+
+    document.getElementById("btnSettings").addEventListener("click", () => {
+      document.getElementById("dlgSettings").showModal();
+    });
+
+    document.getElementById("btnResetData").addEventListener("click", () => {
+      const msg =
+        "Tüm veriler silinecek:\n\n" +
+        "• Konumlar, kişiler, gruplar\n" +
+        "• Nöbet sırası ve plan\n" +
+        "• Geçmiş kayıtlar ve sayılar\n\n" +
+        "Emin misiniz?";
+      if (!confirm(msg)) return;
+      if (!confirm("Son uyarı: Bu işlem geri alınamaz. Verileri sıfırlamak istiyor musunuz?")) return;
+
+      localStorage.removeItem(STORAGE_V3);
+      localStorage.removeItem(STORAGE_V2);
+      state = defaultState();
+      document.getElementById("dlgSettings").close();
+      persist();
     });
 
     document.getElementById("saveLocation").addEventListener("click", () => {
@@ -918,7 +1064,21 @@
       persist();
     });
 
+    document.getElementById("panel-setup").addEventListener("change", (e) => {
+      if (
+        e.target.dataset.editLoc ||
+        e.target.dataset.editGroup ||
+        e.target.dataset.editPersonName ||
+        e.target.dataset.editPersonGroup
+      ) {
+        applySetupEdits(e.target);
+      }
+    });
+
     document.getElementById("panel-setup").addEventListener("click", (e) => {
+      if (e.target.closest("[data-edit-person-name], [data-edit-loc], [data-edit-group], [data-edit-person-group]")) {
+        return;
+      }
       const loc = e.target.dataset.delLoc;
       if (loc) {
         state.locations = state.locations.filter((l) => l.id !== loc);
