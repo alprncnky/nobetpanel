@@ -72,6 +72,21 @@
     button.danger { color: #b91c1c; border-color: #fecaca; }
     button.icon { padding: 0.2rem 0.45rem; min-width: 1.6rem; }
     button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.save-pending {
+      background: #ea580c;
+      border-color: #c2410c;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.save-pending:hover { background: #c2410c; }
+    button.save-done {
+      background: var(--today-bg);
+      border-color: #6ee7b7;
+      color: var(--today);
+      font-weight: 600;
+      cursor: default;
+    }
+    button.save-done:disabled { opacity: 1; }
     button.test {
       border-color: #fcd34d;
       background: #fffbeb;
@@ -271,9 +286,9 @@
         </div>
         <div class="actions">
           <button type="button" data-open="dlgLocation">+ Konum</button>
-          <button type="button" data-open="dlgPerson">+ Kişi</button>
           <button type="button" data-open="dlgGroup">+ Grup</button>
-          <button type="button" class="primary" id="btnAdvance">Sonraki güne ilerle</button>
+          <button type="button" data-open="dlgPerson">+ Kişi</button>
+          <button type="button" class="save-pending" id="btnAdvance">● Bugünü kaydet</button>
           <button type="button" class="test" id="btnTestDay" title="Bugünü arşive yaz, takvimi 1 gün ileri al">Test: +1 gün</button>
           <button type="button" class="test" id="btnTestReset" title="Simüle tarihi gerçek bugüne döndür">Test sıfırla</button>
           <button type="button" id="btnCsv">CSV</button>
@@ -297,7 +312,7 @@
     <!-- PLAN -->
     <section class="panel active print-show" id="panel-plan" data-panel="plan">
       <div class="bar no-print">
-        <span class="note">Her satır: konum → kişi. Geçmiş sütunu arşiv sayısı. Deneme için üstte <strong>Test: +1 gün</strong> (bugünü arşivler, tarihi ileri alır).</span>
+        <span class="note">Her satır: konum → kişi. <strong>Bugünü kaydet</strong> ile bugün arşive yazılır (turuncu = henüz kayıtlı değil).</span>
       </div>
       <div id="planTables"></div>
     </section>
@@ -305,7 +320,7 @@
     <!-- GEÇMİŞ -->
     <section class="panel print-show" id="panel-history" data-panel="history">
       <div class="bar no-print">
-        <span class="note">Tek tablo — gün gün tüm atamalar. <strong>Sonraki güne ilerle</strong> ile bugün buraya eklenir.</span>
+        <span class="note">Tek tablo — gün gün tüm atamalar. <strong>Bugünü kaydet</strong> ile eklenir.</span>
       </div>
       <table class="data" id="tableHistory">
         <thead>
@@ -620,7 +635,7 @@
       const body = document.getElementById("historyBody");
       const days = state.history || [];
       if (!days.length) {
-        body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Kayıt yok. Plan sekmesinden <strong>Sonraki güne ilerle</strong> kullanın.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Kayıt yok. Plan sekmesinden <strong>Bugünü kaydet</strong> kullanın.</td></tr>`;
         return;
       }
 
@@ -762,6 +777,28 @@
       renderSetup();
       fillGroupSelect();
       renderSimBanner();
+      updateSaveButton();
+    }
+
+    function isTodaySaved() {
+      return !!historyForDate(appTodayKey());
+    }
+
+    function updateSaveButton() {
+      const btn = document.getElementById("btnAdvance");
+      const saved = isTodaySaved();
+      btn.classList.remove("save-pending", "save-done", "primary");
+      if (saved) {
+        btn.textContent = "✓ Bugün kayıtlı";
+        btn.classList.add("save-done");
+        btn.disabled = true;
+        btn.title = `${formatDateLong(appTodayKey())} arşivde`;
+      } else {
+        btn.textContent = "● Bugünü kaydet — kayıtlı değil";
+        btn.classList.add("save-pending");
+        btn.disabled = false;
+        btn.title = `${formatDateLong(appTodayKey())} planını geçmişe yaz`;
+      }
     }
 
     function renderSimBanner() {
@@ -783,18 +820,20 @@
         alert("Önce konum ve kişi ekleyin.");
         return;
       }
-      const dateKey = useSimulatedCalendar ? appTodayKey() : todayKey();
-      const committed = historyForDate(dateKey);
+      const dateKey = appTodayKey();
+      if (!useSimulatedCalendar && historyForDate(dateKey)) return;
+
+      const wasSaved = !!historyForDate(dateKey);
       commitDay(dateKey);
       state.dayIndex += 1;
       if (useSimulatedCalendar) {
         state.testDayOffset = (state.testDayOffset || 0) + 1;
       }
       persist();
-      const msg = committed
-        ? `${formatDateLong(dateKey)} zaten arşivdeydi; sıra yine ilerledi.`
-        : `${formatDateLong(dateKey)} arşive eklendi. Geçmiş sekmesine bakın.`;
       if (useSimulatedCalendar) {
+        const msg = wasSaved
+          ? `${formatDateLong(dateKey)} zaten arşivdeydi; sıra ilerledi.`
+          : `${formatDateLong(dateKey)} arşive eklendi.`;
         alert(`Test: +1 gün\n\n${msg}\n\nYeni bugün: ${formatDateLong(appTodayKey())}`);
       }
     }
@@ -912,30 +951,22 @@
     });
 
     document.getElementById("btnCsv").addEventListener("click", () => {
-      const rows = [["Tarih", "Gun", "Konum", "Kisi", "Gecmis_kez", "Durum", "O_gune_kadar"]];
-      const snap = buildCumulativeSnapshots();
-      const keys = new Set([appTodayKey(), appTomorrowKey(), todayKey()]);
-      (state.history || []).forEach((h) => keys.add(h.date));
+      const key = appTodayKey();
+      const plan = getPlanForDateKey(key);
+      const rows = [["Tarih", "Gun", "Konum", "Kisi", "Grup", "Gecmis_kez"]];
 
-      [...keys].sort().forEach((key) => {
-        const saved = historyForDate(key);
-        const plan = saved ? saved.plan : getPlanForDateKey(key);
-        state.locations.forEach((loc) => {
-          const pid = plan[loc.id];
-          const person = pid ? personById(pid) : null;
-          const g = person?.groupId ? groupById(person.groupId) : null;
-          const cum = saved && pid ? `${snap[key]?.[`${pid}|${loc.id}`] || ""}. görev` : "";
-          rows.push([
-            key,
-            formatWeekday(key),
-            loc.name,
-            person?.name || "",
-            pid ? assignmentCount(pid, loc.id) : "",
-            saved ? "arsiv" : "plan",
-            cum,
-            g?.name || "",
-          ]);
-        });
+      state.locations.forEach((loc) => {
+        const pid = plan[loc.id];
+        const person = pid ? personById(pid) : null;
+        const g = person?.groupId ? groupById(person.groupId) : null;
+        rows.push([
+          key,
+          `${formatDateLong(key)} (${formatWeekday(key)})`,
+          loc.name,
+          person?.name || "",
+          g?.name || "",
+          pid ? assignmentCount(pid, loc.id) : "",
+        ]);
       });
 
       const csv =
@@ -943,7 +974,7 @@
         rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-      a.download = `nobet_${todayKey()}.csv`;
+      a.download = `nobet_${key}.csv`;
       a.click();
       URL.revokeObjectURL(a.href);
     });

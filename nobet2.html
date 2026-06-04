@@ -74,6 +74,22 @@
 
     .btn-ghost { background: transparent; }
 
+    .btn-save-pending {
+      background: #ea580c;
+      color: #fff;
+      border-color: #c2410c;
+      font-weight: 600;
+    }
+    .btn-save-pending:hover { background: #c2410c; }
+    .btn-save-done {
+      background: var(--today-soft);
+      color: var(--today);
+      border-color: #6ee7b7;
+      font-weight: 600;
+      cursor: default;
+    }
+    button.btn-save-done:disabled { opacity: 1; }
+
     /* Gün bazlı ana görünüm */
     .day-grid {
       display: grid;
@@ -320,9 +336,9 @@
       </div>
       <div class="toolbar">
         <button type="button" data-open="dlgLocation">+ Konum</button>
-        <button type="button" data-open="dlgPerson">+ Kişi</button>
         <button type="button" data-open="dlgGroup">+ Grup</button>
-        <button type="button" class="btn-primary" id="btnAdvance">Sonraki güne ilerle</button>
+        <button type="button" data-open="dlgPerson">+ Kişi</button>
+        <button type="button" class="btn-save-pending" id="btnAdvance">● Bugünü kaydet</button>
         <button type="button" id="btnCsv">Excel (CSV)</button>
         <button type="button" id="btnPrint">Yazdır</button>
       </div>
@@ -336,7 +352,7 @@
     </section>
 
     <section class="panel print-history">
-      <h2>Gün gün kayıt <span class="hint" style="font-weight:400;text-transform:none;letter-spacing:0">“Sonraki güne ilerle” ile arşivlenen günler</span></h2>
+      <h2>Gün gün kayıt <span class="hint" style="font-weight:400;text-transform:none;letter-spacing:0">“Bugünü kaydet” ile arşivlenen günler</span></h2>
       <ul class="history-list" id="historyList"></ul>
     </section>
 
@@ -649,6 +665,28 @@
       renderStatsMatrix();
       renderHistoryList();
       fillGroupSelect();
+      updateSaveButton();
+    }
+
+    function isTodaySaved() {
+      return !!historyForDate(todayKey());
+    }
+
+    function updateSaveButton() {
+      const btn = document.getElementById("btnAdvance");
+      const saved = isTodaySaved();
+      btn.classList.remove("btn-primary", "btn-save-pending", "btn-save-done");
+      if (saved) {
+        btn.textContent = "✓ Bugün kayıtlı";
+        btn.classList.add("btn-save-done");
+        btn.disabled = true;
+        btn.title = `${formatDateLong(todayKey())} arşivde`;
+      } else {
+        btn.textContent = "● Bugünü kaydet — kayıtlı değil";
+        btn.classList.add("btn-save-pending");
+        btn.disabled = false;
+        btn.title = `${formatDateLong(todayKey())} planını geçmişe yaz`;
+      }
     }
 
     function renderStatsMatrix() {
@@ -681,7 +719,7 @@
       const el = document.getElementById("historyList");
       const days = [...(state.history || [])];
       if (!days.length) {
-        el.innerHTML = '<li class="hint" style="padding:0.5rem 0">Henüz kayıtlı gün yok. Günü kapattığınızda <strong>Sonraki güne ilerle</strong> ile bugün arşive yazılır.</li>';
+        el.innerHTML = '<li class="hint" style="padding:0.5rem 0">Henüz kayıtlı gün yok. <strong>Bugünü kaydet</strong> ile bugün arşive yazılır.</li>';
         return;
       }
       const totals = {};
@@ -782,6 +820,7 @@
         alert("Önce konum ve en az bir kişi ekleyin.");
         return;
       }
+      if (isTodaySaved()) return;
       commitDay(todayKey());
       state.dayIndex += 1;
       save();
@@ -829,36 +868,29 @@
     document.getElementById("btnPrint").addEventListener("click", () => window.print());
 
     document.getElementById("btnCsv").addEventListener("click", () => {
-      const rows = [["Tarih", "Gün", "Konum", "Kişi", "Grup", "Kayitli gecmis (kez)", "Durum"]];
-      const keys = new Set([todayKey(), tomorrowKey()]);
-      (state.history || []).forEach((h) => keys.add(h.date));
-      [...keys].sort().forEach((key) => {
-        const saved = historyForDate(key);
-        const plan = saved ? saved.plan : getPlanForDateKey(key);
-        const dateStr = formatDateLong(key);
-        const weekday = formatWeekday(key);
-        state.locations.forEach((loc) => {
-          const pid = plan[loc.id];
-          const person = pid ? personById(pid) : null;
-          const g = person?.groupId ? groupById(person.groupId) : null;
-          const pastCount = pid ? assignmentCount(pid, loc.id) : "";
-          rows.push([
-            key,
-            `${dateStr} (${weekday})`,
-            loc.name,
-            person?.name || "",
-            g?.name || "",
-            pastCount,
-            saved ? "arşiv" : "plan",
-          ]);
-        });
+      const key = todayKey();
+      const plan = getPlanForDateKey(key);
+      const rows = [["Tarih", "Gün", "Konum", "Kişi", "Grup", "Kayitli gecmis (kez)"]];
+
+      state.locations.forEach((loc) => {
+        const pid = plan[loc.id];
+        const person = pid ? personById(pid) : null;
+        const g = person?.groupId ? groupById(person.groupId) : null;
+        rows.push([
+          key,
+          `${formatDateLong(key)} (${formatWeekday(key)})`,
+          loc.name,
+          person?.name || "",
+          g?.name || "",
+          pid ? assignmentCount(pid, loc.id) : "",
+        ]);
       });
 
       const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `nobet_${todayKey()}.csv`;
+      a.download = `nobet_${key}.csv`;
       a.click();
       URL.revokeObjectURL(a.href);
     });
