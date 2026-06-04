@@ -244,6 +244,63 @@
 
     .bar .note { font-size: 0.8rem; color: var(--muted); flex: 1; min-width: 12rem; }
 
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 0.75rem 1.25rem;
+      margin-bottom: 0.75rem;
+      padding: 0.65rem 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+    .filter-row label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+    }
+    .filter-row select {
+      font: inherit;
+      font-size: 0.85rem;
+      min-width: 11rem;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid var(--line-dark);
+      border-radius: 4px;
+      text-transform: none;
+      font-weight: 400;
+      letter-spacing: 0;
+      color: var(--text);
+    }
+    .filter-action {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      justify-content: flex-end;
+    }
+    .filter-action-spacer {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      line-height: 1.2;
+      visibility: hidden;
+      user-select: none;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .filter-row .filter-clear {
+      font-size: 0.85rem;
+      padding: 0.35rem 0.65rem;
+      box-sizing: border-box;
+      line-height: 1.2;
+      align-self: stretch;
+    }
+
     .tag {
       display: inline-block;
       font-size: 0.7rem;
@@ -394,7 +451,25 @@
     <!-- SAYILAR -->
     <section class="panel" id="panel-counts" data-panel="counts">
       <div class="bar no-print">
-        <span class="note">Kişi + konum bazında toplam atama (kayıtlı geçmiş).</span>
+        <span class="note">Kişi veya konuma göre filtreleyin; kayıtlı geçmişteki toplam atamalar.</span>
+      </div>
+      <div class="filter-row no-print" id="countsFilters">
+        <label>
+          Kişi filtresi
+          <select id="filterCountPerson">
+            <option value="">— Tüm kişiler —</option>
+          </select>
+        </label>
+        <label>
+          Konum filtresi
+          <select id="filterCountLocation">
+            <option value="">— Tüm konumlar —</option>
+          </select>
+        </label>
+        <div class="filter-action">
+          <span class="filter-action-spacer" aria-hidden="true">Konum filtresi</span>
+          <button type="button" class="filter-clear" id="btnCountsFilterClear">Filtreleri temizle</button>
+        </div>
       </div>
       <table class="data" id="tableCounts">
         <thead>
@@ -747,32 +822,80 @@
       body.innerHTML = rows.join("");
     }
 
+    function fillCountsFilters() {
+      const personSel = document.getElementById("filterCountPerson");
+      const locSel = document.getElementById("filterCountLocation");
+      const personVal = personSel.value;
+      const locVal = locSel.value;
+
+      personSel.innerHTML = '<option value="">— Tüm kişiler —</option>';
+      state.people.forEach((p) => {
+        const o = document.createElement("option");
+        o.value = p.id;
+        o.textContent = p.name;
+        personSel.appendChild(o);
+      });
+
+      locSel.innerHTML = '<option value="">— Tüm konumlar —</option>';
+      state.locations.forEach((l) => {
+        const o = document.createElement("option");
+        o.value = l.id;
+        o.textContent = l.name;
+        locSel.appendChild(o);
+      });
+
+      personSel.value = state.people.some((p) => p.id === personVal) ? personVal : "";
+      locSel.value = state.locations.some((l) => l.id === locVal) ? locVal : "";
+    }
+
     function renderCountsTable() {
       const body = document.getElementById("countsBody");
+      const personFilter = document.getElementById("filterCountPerson")?.value || "";
+      const locFilter = document.getElementById("filterCountLocation")?.value || "";
+      const hasFilter = !!(personFilter || locFilter);
       const items = [];
 
-      state.people.forEach((p) => {
-        state.locations.forEach((l) => {
+      const people = personFilter
+        ? state.people.filter((p) => p.id === personFilter)
+        : state.people;
+      const locs = locFilter
+        ? state.locations.filter((l) => l.id === locFilter)
+        : state.locations;
+
+      people.forEach((p) => {
+        locs.forEach((l) => {
           const n = assignmentCount(p.id, l.id);
-          if (n > 0) items.push({ person: p.name, loc: l.name, n });
+          if (n > 0 || hasFilter) {
+            items.push({ person: p.name, loc: l.name, n });
+          }
         });
       });
 
       items.sort((a, b) => b.n - a.n || a.person.localeCompare(b.person, "tr"));
 
+      if (!state.people.length || !state.locations.length) {
+        body.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--muted)">Önce kişi ve konum tanımlayın.</td></tr>`;
+        return;
+      }
+
       if (!items.length) {
-        body.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--muted)">Henüz kayıtlı atama yok.</td></tr>`;
+        const msg = hasFilter
+          ? "Bu filtre için kayıtlı atama yok."
+          : "Henüz kayıtlı atama yok.";
+        body.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--muted)">${msg}</td></tr>`;
         return;
       }
 
       body.innerHTML = items
-        .map(
-          (it) => `<tr>
+        .map((it) => {
+          const nCell = it.n > 0 ? `<strong>${it.n}</strong>` : "0";
+          const zeroClass = it.n === 0 ? ' style="color:var(--muted)"' : "";
+          return `<tr>
             <td>${escapeHtml(it.person)}</td>
             <td>${escapeHtml(it.loc)}</td>
-            <td class="num"><strong>${it.n}</strong></td>
-          </tr>`
-        )
+            <td class="num"${zeroClass}>${nCell}</td>
+          </tr>`;
+        })
         .join("");
     }
 
@@ -894,6 +1017,7 @@
       }
       renderPlanTables();
       renderHistoryTable();
+      fillCountsFilters();
       renderCountsTable();
       renderSetup();
       fillGroupSelect();
@@ -958,6 +1082,14 @@
         alert(`Test: +1 gün\n\n${msg}\n\nYeni bugün: ${formatDateLong(appTodayKey())}`);
       }
     }
+
+    document.getElementById("filterCountPerson").addEventListener("change", renderCountsTable);
+    document.getElementById("filterCountLocation").addEventListener("change", renderCountsTable);
+    document.getElementById("btnCountsFilterClear").addEventListener("click", () => {
+      document.getElementById("filterCountPerson").value = "";
+      document.getElementById("filterCountLocation").value = "";
+      renderCountsTable();
+    });
 
     /* Sekmeler */
     document.querySelectorAll(".tab").forEach((tab) => {
